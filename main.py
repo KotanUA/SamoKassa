@@ -78,7 +78,7 @@ def online_order_check(order_number):
     search_value = str(order_number).strip()
     
     found_product_ids = [] 
-    order_found = False # Флаг: нашли ли мы заказ вообще?
+    order_found = False
 
     # Перебираем строки
     for row_index, row in enumerate(all_rows, start=1):
