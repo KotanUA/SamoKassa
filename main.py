@@ -586,14 +586,20 @@ def total_check(total_sum):
             user_promo_input = input("Введите промо-код: ")
 
             global promo_status
-            promo_status, checked_promo = promo_check.promo_check(user_promo_input)
 
+            promo_status = False
+
+            promo_status, checked_promo = promo_check.promo_check(user_promo_input)
+            
             if promo_status:
                 global promo_discount
                 promo_discount = checked_promo
 
             else:
-                pass
+                promo_status = False
+
+        elif used_promo_choice == "нет":
+            promo_status = False
 
         else:
             pass        
@@ -721,7 +727,6 @@ def menu():
 
     while True:
 
-        # Блок авторизации (если не авторизован)
         if not user_is_authorized:
             print("Вы уже зарегистрированы?")
             login_choice = input("Введите ответ (Да/Нет): ").strip().lower()
@@ -743,7 +748,7 @@ def menu():
                 user_input_id = input("Введите ID аккаунта для авторизации: ")
 
                 if authorization.user_account_login(user_input_id):
-                    # Успешный вход -> продолжается выполнение ниже
+                    # Успешный вход - продолжается выполнение ниже
                     pass
                 else:
                     print(f"Аккаунт {user_input_id} не найден в базе!")

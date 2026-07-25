@@ -216,5 +216,6 @@ def user_account_unlogin(account_id):
     main.user_discount_card_in_session = "0000 0000"
     main.user_telegram_uid_in_session = "0"
     main.active_2fa_in_session = False
+    main.user_subcribe_status_in_session = False
 
     return True
