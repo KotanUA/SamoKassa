@@ -62,6 +62,9 @@ active_event = 999
 
 invoice_value = "0"
 
+global products_in_basket
+products_in_basket = False
+
 event_discount_sum = 0
 status = ["Ожидает выдачи", "Выдан", "Отменен"]
 
@@ -231,8 +234,8 @@ def user_telegram_try_link(account_id, telegram_uid):
 
                             user_telegram_uid_in_session = telegram_uid
 
-                            print(f"Телеграмм успешно привязан!")
-                            telegram.send_push_notification(telegram_uid, f"{user_name_in_session}, благодорим Вас за привязку телеграмм\nТеперь сюда будут приходить важные уведомления и новости SamoKassa.")
+                            print(f"Telegram успешно привязан!")
+                            telegram.send_push_notification(telegram_uid, f"{user_name_in_session}, благодорим Вас за привязку Telegram\nТеперь сюда будут приходить важные уведомления и новости SamoKassa.")
 
                             telegram_uid_has_linked = True
 
@@ -243,7 +246,7 @@ def user_telegram_try_link(account_id, telegram_uid):
                             print(f"Ошибка: Не удалось распарсить ячейку. Содержимое: '{telegram_uid_value}'")
 
                     else:
-                        print(f"К данному аккаунт уже привязан телегамм {telegram_uid_value}.")
+                        print(f"К данному аккаунт уже привязан Telegram {telegram_uid_value}.")
                         user_info()        
                 else:
                     print("❌ Ошибка: Соседняя ячейка справа пустая!")
@@ -284,9 +287,9 @@ def send_2fa_request(telegram_uid: int, session_id: str):
 def user_telegram_link(telegram_id):
     tg_code = generate_random_code(7)
 
-    telegram.send_push_notification(telegram_id, f"Здравствуйте, {user_name_in_session}.\n Ваш код для привязки телегамм: `{tg_code}`")
+    telegram.send_push_notification(telegram_id, f"Здравствуйте, {user_name_in_session}.\n Ваш код для привязки Telegram: `{tg_code}`")
 
-    tg_code_input = input("Введите код для привязки телеграмм: ")
+    tg_code_input = input("Введите код для привязки Telegram: ")
 
     while True:
         if tg_code_input == tg_code:
@@ -310,62 +313,75 @@ def check_register(check_number, account_id, basket_products, total_sum, payment
         print(f"Ошибка при записи: {e}")            
 
 def user_info():
-    print(f"===== Информация про аккаунт {user_name_in_session}(ID: {user_id_in_session}) =====")
 
-    print(f"Ваше имя: {user_name_in_session}")
-    print(f"Ваш ID: {user_id_in_session}")
-    print(f"Ваша почта: {user_mail_in_session}")
-    print(f"Ваш пароль: {user_password_in_session}")
+    content = Text()
+
+    content.append(f"Ваше имя: {user_name_in_session}\n", style="bold")
+    content.append(f"Ваш ID: {user_id_in_session}\n", style="bold")
+    content.append(f"Ваша почта: {user_mail_in_session}\n", style="bold")
+    content.append(f"Ваш пароль: {"*" * len(user_password_in_session)}\n", style="bold")
+
+    content.append("─" * 36 + "\n", style="dim")
 
     if user_discount_card_in_session != "0000 0000":    
-        print(f"Скидочная карта: {user_discount_card_in_session}")
-        print(f"Количество бонусов: {user_bonus_in_session}")
+        content.append(f"Скидочная карта: {user_discount_card_in_session}\n", style="bold blue")
+        content.append(f"Количество бонусов: {user_bonus_in_session}\n", style="bold blue")
 
     if user_telegram_uid_in_session != "0":
-        print(f"Привязанный телеграмм: {user_telegram_uid_in_session}")  
+        content.append(f"Привязанный Telegram: {user_telegram_uid_in_session}\n", style="bold blue")  
+
+    content.append("─" * 36 + "\n", style="dim\n")
 
     if active_2fa_in_session == True:
-        print("2FA: включен")
+        content.append("2FA: включен\n", style="bold green")
 
     if active_2fa_in_session == False:
-        print("2FA: выключен")   
+        content.append("2FA: выключен\n", style="bold red")   
 
     global user_subcribe_status_in_session
     if user_subcribe_status_in_session == True:
-        print("Подписка 'SamoKassa PREMIUM' активна")
+        content.append("Подписка 'SamoKassa PREMIUM' активна\n", style="bold yellow")
 
     if user_subcribe_status_in_session == False:
-        print("Подписка 'SamoKassa PREMIUM' не активна")                 
+        content.append("Подписка 'SamoKassa PREMIUM' не активна\n", style="bold gray")                 
 
-    print("--------------------------------")
-    print("[1] Изменить информация")
-    print("[2] Меню")
+    content.append("─" * 36 + "\n", style="dim\n")
 
-    print("--------------------------------")
+    content.append("[1] Изменить информация\n", style="bold")
+    content.append("[2] Меню\n", style="bold")
+
+    console.print(Panel(content, title=f"Информация про аккаунт {user_name_in_session}(ID: {user_id_in_session})"))    
+
     info_choise = int(input("Введите номер действия: "))
 
+    info_choice = Text()
+
     if info_choise == 1:
-        print("[1] Изменить пароль")
-        print("[2] Изменить имя")
-        print("[3] Изменить почту")
-        print("[4] Привязать карту")
+        info_choice.append("[1] Изменить пароль\n", style="bold")
+        info_choice.append("[2] Изменить имя\n", style="bold")
+        info_choice.append("[3] Изменить почту\n", style="bold")
+        info_choice.append("[4] Привязать карту\n", style="bold")
 
-        print("-----------------------------------")
+        info_choice.append("─" * 36 + "\n", style="dim\n")
 
-        print("[5] Зарегестрировать скидочную карту")
-        print("[6] Привязать телеграмм")
+        info_choice.append("[5] Зарегистрировать скидочную карту\n", style="bold blue")
+        info_choice.append("[6] Привязать Telegram\n", style="bold blue")
 
-        print("-----------------------------------")
+        info_choice.append("─" * 36 + "\n", style="dim\n")
 
-        print("[7] Подключить Подписку 'SamoKassa PREMIUM'")
-        print("[8] Подключить Подписку 'SamoKassa PREMIUM'")
+        info_choice.append("[7] Подключить Подписку 'SamoKassa PREMIUM'\n", style="bold yellow")
+        info_choice.append("[8] Отключить Подписку 'SamoKassa PREMIUM'\n", style="bold gray")
 
-        print("-----------------------------------")
+        info_choice.append("─" * 36 + "\n", style="dim\n")
 
-        print("[9] Включить 2FA")
-        print("[10] Отключить 2FA")
+        info_choice.append("[9] Включить 2FA\n", style="bold green")
+        info_choice.append("[10] Отключить 2FA\n", style="bold red")
 
-        print("[11] Назад")
+        info_choice.append("─" * 36 + "\n", style="dim\n")
+
+        info_choice.append("[11] Назад\n", style="bold")
+
+        console.print(Panel(info_choice, title=f"Редактирование аккаунта"))
 
         change_info_choice = int(input("Введите номер изменения: "))
 
@@ -388,7 +404,7 @@ def user_info():
             discount.user_discount_create(user_id_in_session)
 
         if change_info_choice == 6:
-            user_telegram_uid = input("Введите ваш телеграмм UID: ")
+            user_telegram_uid = input("Введите ваш Telegram UID: ")
             user_telegram_link(user_telegram_uid)
 
         if change_info_choice == 7:
@@ -449,11 +465,15 @@ basket = []
 
 def product_choice():
     i = 0
+    
+    content = Text()
 
     while i < len(product_list):
-        print(f"[{product_list[i].product_id}]Название: {product_list[i].product_name}, цена: {product_list[i].product_price} грн")
+        content.append(f"[{product_list[i].product_id}]Название: {product_list[i].product_name}, цена: {product_list[i].product_price} грн\n", style="bold")
         
         i += 1
+
+    console.print(Panel(content, title=f"Список товаров SamoKassa"))
 
 def add_to_basket(product_id=4308, product_count = 0):
     idx = int(product_id)
@@ -473,6 +493,8 @@ def add_to_basket(product_id=4308, product_count = 0):
     while i != 0:
         basket.append(product_list[idx]) 
         i -= 1
+
+        return True
 
     print(f"--- Товар '{product_list[idx].product_name}' в количестве {product_count} штук успешно добавлен в корзину! ---")
 
@@ -540,10 +562,10 @@ def total_check(total_sum):
         if discount.discount_card_validation(user_id_in_session):
 
             global total_bonus
-            total_bonus = round(discount_card_remove + bonus_sum, 1)
+            total_bonus = round(discount_card_remove + bonus_sum, 0)
 
             if user_subcribe_status_in_session:
-                total_bonus = round(discount_card_remove + bonus_sum * 1.2, 1) 
+                total_bonus = round(discount_card_remove + bonus_sum * 1.2, 0) 
 
             if active_event == 999:
                 discount.discountcard_bonus_action("add", user_id_in_session, total_bonus)
@@ -576,7 +598,6 @@ def total_check(total_sum):
         else:
             pass        
 
-
         content = Text()
         
         content.append("Ожидаем оплаты.\n", style="bold yellow")
@@ -588,23 +609,23 @@ def total_check(total_sum):
             price_vat = item.product_price * 1.2
 
             content.append(f"[{i}] {item.product_name}\n")
-            content.append(f"    {price_no_vat:.2f} грн (Без ПДВ) | {price_vat:.2f} грн (С ПДВ)\n", style="dim")
+            content.append(f"{price_no_vat:.2f} грн (Без ПДВ) | {price_vat:.2f} грн (С ПДВ)\n", style="dim")
 
         content.append("─" * 36 + "\n", style="dim")
 
-        content.append(f"Сумма без скидки: {basket_sum:.2f} грн\n")
+        content.append(f"Сумма без скидки: {basket_sum:.2f} грн\n", style="bold")
 
         medium_sum = basket_sum
 
         if active_event != 999:
-            content.append(f"Сумму со скидкой без ПДВ: {event_discount_sum_for_check:.2f} грн\n")
-            content.append(f"Скидка: {events.events_list[active_event].screen_discount:.2f}%\n")
+            content.append(f"Сумму со скидкой без ПДВ: {event_discount_sum_for_check:.2f} грн\n", style="bold")
+            content.append(f"Скидка: {events.events_list[active_event].screen_discount:.2f}%\n", style="bold")
             medium_sum = event_discount_sum_for_check
-            content.append(f"Сумма со скидкой и ПДВ: {medium_sum * 1.2:.2f} грн\n")
-            content.append(f"ПДВ (20%): {medium_sum * 0.2:.2f} грн\n")
+            content.append(f"Сумма со скидкой и ПДВ: {medium_sum * 1.2:.2f} грн\n", style="bold")
+            content.append(f"ПДВ (20%): {medium_sum * 0.2:.2f} грн\n", style="bold")
 
-        content.append(f"Сумма с ПДВ: {medium_sum * 1.2:.2f} грн\n")
-        content.append(f"ПДВ (20%): {medium_sum * 0.2:.2f} грн\n")
+        content.append(f"Сумма с ПДВ: {medium_sum * 1.2:.2f} грн\n", style="bold")
+        content.append(f"ПДВ (20%): {medium_sum * 0.2:.2f} грн\n", style="bold")
         if user_discount_card_in_session != "0000 0000":
 
             if total_bonus_for_check > medium_sum:
@@ -613,32 +634,36 @@ def total_check(total_sum):
             if total_bonus_for_check < 0:
                 total_bonus_for_check = 0    
 
-            content.append(f"Списано бонусов: {int(total_bonus_for_check)}\n")
+            content.append("─" * 36 + "\n", style="dim")
+
+            content.append(f"Списано бонусов: {int(total_bonus_for_check)}\n", style="bold blue")
 
             if user_subcribe_status_in_session:
-                content.append(f"Начислено бонусов (+20% по подписке): {int(bonus_sum_for_check * 1.2)}\n")
+                content.append(f"Начислено бонусов (+20% по подписке): {int(bonus_sum_for_check * 1.2)}\n", style="bold yellow")
                 subcribe_discount = random.randint(5, 15)
                 
-                content.append(f"Скидка по подписке: {subcribe_discount:.2f}%\n")
+                content.append(f"Скидка по подписке: {subcribe_discount:.0f}%\n", style="bold yellow")
                 total_sum = medium_sum * (1 - subcribe_discount / 100) - total_bonus_for_check
 
             if not user_subcribe_status_in_session:
-                content.append(f"Начислено бонусов: {int(bonus_sum_for_check)}\n")    
+                content.append(f"Начислено бонусов: {int(bonus_sum_for_check)}\n", style="bold yellow")    
             
                 total_sum = medium_sum - total_bonus_for_check
 
             if promo_status:
-                content.append(f"Скидка по промо-коду: {int(promo_discount):.2f}%\n")
+                content.append(f"Скидка по промо-коду: {int(promo_discount):.0f}%\n", style="bold green")
                 total_sum = total_sum * (1 - int(promo_discount) / 100) 
 
             if total_sum <= 0:
                total_sum = 1
 
+            content.append("─" * 36 + "\n", style="dim")
+
             content.append(f"Итоговая сумма: {total_sum * 1.2:.2f} грн\n", style="bold blue")
         else:
             total_sum = medium_sum
 
-            content.append(f"Итоговая сумма: {total_sum * 1.2:.2f} грн\n") 
+            content.append(f"Итоговая сумма: {total_sum * 1.2:.2f} грн\n", style="bold blue") 
 
         console.print(Panel(content, title=f"Чек №{check_number} SamoKassa"))    
 
@@ -692,8 +717,9 @@ def total_check(total_sum):
 def menu():
     global user_is_authorized
 
+    menu = Text()
+
     while True:
-        print("\n===== SamoKassa 0.1 =====")
 
         # Блок авторизации (если не авторизован)
         if not user_is_authorized:
@@ -728,13 +754,21 @@ def menu():
                 continue
 
         #Меню
-        print("-----------------------------------")
-        print("[1] Перейти к покупке товаров")
-        print("[2] Пробить онлайн заказ")
-        print("[3] Информация про аккаунт")
-        print("-----------------------------------")
-        print("[4] Сменить аккаунт")
-        print("[5] Выйти из программы")
+
+        menu.append(f"{user_name_in_session}, рады видеть Вас!\n", style="bold")
+
+        menu.append("─" * 36 + "\n", style="dim\n")
+
+        menu.append("[1] Перейти к покупке товаров\n", style="bold")
+        menu.append("[2] Пробить онлайн заказ\n", style="bold")
+        menu.append("[3] Информация про аккаунт\n", style="bold")
+
+        menu.append("─" * 36 + "\n", style="dim\n")
+
+        menu.append("[4] Сменить аккаунт\n", style="yellow bold")
+        menu.append("[5] Выйти из программы\n", style="red bold")
+
+        console.print(Panel(menu, title=f"SamoKassa 0.1 MENU"))
 
         action_user_choice = int(input("Выберите действие: ").strip())
 
@@ -743,22 +777,23 @@ def menu():
 
             # Внутренний цикл добавления товаров
             while True:
-                print("-----------------------------------")
                 user_input = input(
                     "Введите ID и кол-во через запятую (или 'выйти'): "
                 ).strip().lower()
 
                 if user_input == "выйти":
-                    # ВЫХОДИМ ИЗ ВНУТРЕННЕГО ЦИКЛА -> нас выбрасывает обратно в главное меню!
                     break 
 
                 elif user_input != "":    
                     try:
                         product_id, product_count = [int(x.strip()) for x in user_input.split(",")]
-                        add_to_basket(product_id, product_count)
+                        if add_to_basket(product_id, product_count):
 
-                        global products_add_to_basket
-                        products_add_to_basket = True
+                            global products_in_basket
+                            products_in_basket = True
+
+                        else:
+                            products_in_basket = False
                         
                     except ValueError:
                         print("Ошибка: введите два числа через запятую (например: 0, 2)!")
@@ -771,9 +806,13 @@ def menu():
                 else:
                     print("Вы ничего не ввели!")
 
-            basket_list()  
+            if products_in_basket:
+                basket_list()  
 
-            total_check(total_sum=product_sum)
+                total_check(total_sum=product_sum)
+
+            else:
+                pass   
                       
 
         if action_user_choice == 2:

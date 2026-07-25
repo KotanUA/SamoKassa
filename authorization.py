@@ -147,9 +147,6 @@ def user_account_login(account_id):
                     if change_info.subcribe_validation(account_id):
                         main.user_subcribe_status_in_session = True
 
-                    print("==== SamoKassa 0.1 menu ====")
-                    print(f"{name_value}, рады снова Вас видеть!")
-
                     main.user_login_mail = email_value
                     main.user_is_authorized = True
                     main.user_id_in_session = account_id

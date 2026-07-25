@@ -10,6 +10,10 @@ __pycache__/
 #Credits
 credentials.json
 
+#Project files
+telegram_messages.py
+test.py
+
 =======
 >>>>>>> 90a8cc71c256d7d6f40e02d5ada6d44cc97b2945
 # Distribution / packaging
