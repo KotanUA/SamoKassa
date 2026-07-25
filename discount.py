@@ -168,8 +168,12 @@ def discountcard_bonus_action(action, account_id, bonus_value):
                 print(f"{bonus_value} успешно начислено пользователю {account_id}!")
 
                 if main.user_telegram_uid_in_session != "0":
-                    telegram.send_push_notification(main.user_telegram_uid_in_session, f"Здравствуйте, {main.user_name_in_session}.\nВам было начислено {main.bonus_sum:.0f} бонусов за покупку.")
 
+                    if main.user_subcribe_status_in_session:
+                        telegram.send_push_notification(main.user_telegram_uid_in_session, f"Здравствуйте, {main.user_name_in_session}.\nВам было начислено {main.bonus_sum * 1.2:.0f} (+20% по подписке) бонусов за покупку.")
+
+                    else:
+                        telegram.send_push_notification(main.user_telegram_uid_in_session, f"Здравствуйте, {main.user_name_in_session}.\nВам было начислено {main.bonus_sum :.0f} бонусов за покупку.")
             elif action == "remove":
                 sheet.update_cell(row_index, 4, bonus_value)
                 print(f"{user_bonus_in_session} успешно списано пользователю {account_id}!") 

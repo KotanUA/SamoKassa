@@ -100,70 +100,74 @@ def user_account_login(account_id):
                     print("Неверный код восстановления! Попробуйте снова.")
                     continue
 
-            # --- СЦЕНАРИЙ 2: Успешный ввод пароля ---
-            if user_password_input == password_value:
-                global session_id
-                session_id = main.generate_random_code(5)
+            try:
+                # --- СЦЕНАРИЙ 2: Успешный ввод пароля ---
+                if user_password_input == password_value:
+                    global session_id
+                    session_id = main.generate_random_code(5)
 
-                # Записываем активную сессию в колонку H (8)
-                sheet.update_cell(row_index, 8, f"Активна(ID: {session_id})")
+                    # Записываем активную сессию в колонку H (8)
+                    sheet.update_cell(row_index, 8, f"Активна(ID: {session_id})")
 
-                if telegram_uid_value not in ["0", ""] and fa2_status not in ["Отключен"]:
-                    global user_telegram_uid_in_session
-                    user_telegram_uid_in_session = telegram_uid_value
+                    if telegram_uid_value not in ["0", ""] and fa2_status not in ["Отключен"]:
+                        global user_telegram_uid_in_session
+                        user_telegram_uid_in_session = telegram_uid_value
 
-                    # Перед запросом сбрасываем статус на "Ожидает", чтобы старый "Подтвержден" не сработал автоматически
-                    sheet.update_cell(row_index, 9, "Ожидает")
+                        # Перед запросом сбрасываем статус на "Ожидает", чтобы старый "Подтвержден" не сработал автоматически
+                        sheet.update_cell(row_index, 9, "Ожидает")
 
-                    print("Подтвердите вход в Telegram...")
-                    main.send_2fa_request(user_telegram_uid_in_session, session_id)
+                        print("Подтвердите вход в Telegram...")
+                        main.send_2fa_request(user_telegram_uid_in_session, session_id)
 
-                    timeout = 30
-                    start_time = time.time()
-                    confirmed = False
+                        timeout = 30
+                        start_time = time.time()
+                        confirmed = False
 
-                    # Цикл ожидания подтверждения от бота (проверяем ячейку I9)
-                    while time.time() - start_time < timeout:
-                        current_fa2_val = str(sheet.cell(row_index, 9).value or "").strip()
-                        if current_fa2_val == "Подтвержден":
-                            confirmed = True
-                            break
-                        time.sleep(2)
+                        # Цикл ожидания подтверждения от бота (проверяем ячейку I9)
+                        while time.time() - start_time < timeout:
+                            current_fa2_val = str(sheet.cell(row_index, 9).value or "").strip()
+                            if current_fa2_val == "Подтвержден":
+                                confirmed = True
+                                break
+                            time.sleep(2)
 
-                    if confirmed:
-                        print("2FA успешно подтвержден!")
-                        global active_2fa_in_session
+                        if confirmed:
+                            print("2FA успешно подтвержден!")
+                            global active_2fa_in_session
 
-                        main.active_2fa_in_session = True
-                    else:
-                        print("❌ Время ожидания 2FA истекло или вход отклонен. Вход отменен.")
-                        # Очищаем сессию в таблице при неудаче
-                        sheet.update_cell(row_index, 8, "Неактивна")
-                        return False
+                            main.active_2fa_in_session = True
+                        else:
+                            print("❌ Время ожидания 2FA истекло или вход отклонен. Вход отменен.")
+                            # Очищаем сессию в таблице при неудаче
+                            sheet.update_cell(row_index, 8, "Неактивна")
+                            return False
 
-                # --- АВТОРИЗАЦИЯ УСПЕШНА ---
+                    # --- АВТОРИЗАЦИЯ УСПЕШНА ---
 
-                if change_info.subcribe_validation(account_id):
-                    main.user_subcribe_status_in_session = True
+                    if change_info.subcribe_validation(account_id):
+                        main.user_subcribe_status_in_session = True
 
-                print("==== SamoKassa 0.1 menu ====")
-                print(f"{name_value}, рады снова Вас видеть!")
+                    print("==== SamoKassa 0.1 menu ====")
+                    print(f"{name_value}, рады снова Вас видеть!")
 
-                main.user_login_mail = email_value
-                main.user_is_authorized = True
-                main.user_id_in_session = account_id
-                main.user_mail_in_session = email_value
-                main.user_name_in_session = name_value
-                main.user_password_in_session = password_value
-                main.user_card_in_session = card_value
+                    main.user_login_mail = email_value
+                    main.user_is_authorized = True
+                    main.user_id_in_session = account_id
+                    main.user_mail_in_session = email_value
+                    main.user_name_in_session = name_value
+                    main.user_password_in_session = password_value
+                    main.user_card_in_session = card_value
 
-                main.user_telegram_uid_in_session = telegram_uid_value
+                    main.user_telegram_uid_in_session = telegram_uid_value
 
-                discount.discount_card_validation(main.user_id_in_session)
-                return True
+                    discount.discount_card_validation(main.user_id_in_session)
+                    return True
 
-            else:
-                print("Неверный пароль!")
+                else:
+                    print("Неверный пароль!")
+
+            except Exception as e:
+                print(e)        
 
     return False
 

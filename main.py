@@ -15,6 +15,8 @@ import discount
 import events
 import mono_api
 import telegram
+import test
+import promo_check
 
 import os
 from dotenv import load_dotenv
@@ -457,11 +459,16 @@ def add_to_basket(product_id=4308, product_count = 0):
     idx = int(product_id)
     i = product_count
 
-    if product_id == 4444:
-        print("=== ТЕСТОВЫЙ РЕЖИМ ===")
-        change_info.subcribe_de_activate("709")
+    #_, discount_promo_try = promo_check.promo_check("rSWcNsg8tZ")
 
-        exit()
+    #if product_id == 4444:
+       # print("=== ТЕСТОВЫЙ РЕЖИМ ===")
+        #if discount_promo_try:
+            #discount_promo = discount_promo_try
+
+            #print(f"Процент скидки: {discount_promo}")
+
+        #exit()
 
     while i != 0:
         basket.append(product_list[idx]) 
@@ -470,7 +477,6 @@ def add_to_basket(product_id=4308, product_count = 0):
     print(f"--- Товар '{product_list[idx].product_name}' в количестве {product_count} штук успешно добавлен в корзину! ---")
 
 def basket_list():
-    print("Товары в корзине: ")
 
     i = 0
     num_of_basket = 1
@@ -482,8 +488,6 @@ def basket_list():
 
     while i < len(basket):
 
-        print(f"[{num_of_basket}]{basket[i].product_name}")
-
         product_sum += basket[i].product_price
         bonus_sum += basket[i].bonus_value
 
@@ -492,12 +496,16 @@ def basket_list():
     
 def total_check(total_sum):
 
+    if events.event_action(1, "check"):
+
+        global active_event
+        active_event = 1
+
     while True:
         global check_number
         check_number = random.randint(100, 9999)
 
-        # Если чек уже существует в таблице — повторная генерация
-        if check_number_validation(check_number):
+        if check_number_validation(check_number): #Если номер уже есть
             print(f"[DEBUG] Чек №{check_number} уже существует. Повторная генерация номера...")
         else:
             break  
@@ -517,7 +525,6 @@ def total_check(total_sum):
     global discount_card_remove
     discount_card_remove = float(user_bonus_in_session) - discount_card_discount
 
-    # 4. Расчёты для Ивента (если найден)
     if active_event != 999:
         global event_discount_sum
         event_discount_sum = max(1.0, total_sum * (1 - events.events_list[active_event].event_discount))
@@ -533,7 +540,10 @@ def total_check(total_sum):
         if discount.discount_card_validation(user_id_in_session):
 
             global total_bonus
-            total_bonus = round(discount_card_remove + bonus_sum, 2)
+            total_bonus = round(discount_card_remove + bonus_sum, 1)
+
+            if user_subcribe_status_in_session:
+                total_bonus = round(discount_card_remove + bonus_sum * 1.2, 1) 
 
             if active_event == 999:
                 discount.discountcard_bonus_action("add", user_id_in_session, total_bonus)
@@ -548,6 +558,25 @@ def total_check(total_sum):
         global payment_status
         payment_status = False 
 
+        used_promo_choice = input("Использовать промо-код? (Да/нет): ").lower()
+
+        if used_promo_choice == "да":
+            user_promo_input = input("Введите промо-код: ")
+
+            global promo_status
+            promo_status, checked_promo = promo_check.promo_check(user_promo_input)
+
+            if promo_status:
+                global promo_discount
+                promo_discount = checked_promo
+
+            else:
+                pass
+
+        else:
+            pass        
+
+
         content = Text()
         
         content.append("Ожидаем оплаты.\n", style="bold yellow")
@@ -557,6 +586,7 @@ def total_check(total_sum):
         for i, item in enumerate(basket, 1):
             price_no_vat = item.product_price
             price_vat = item.product_price * 1.2
+
             content.append(f"[{i}] {item.product_name}\n")
             content.append(f"    {price_no_vat:.2f} грн (Без ПДВ) | {price_vat:.2f} грн (С ПДВ)\n", style="dim")
 
@@ -584,9 +614,22 @@ def total_check(total_sum):
                 total_bonus_for_check = 0    
 
             content.append(f"Списано бонусов: {int(total_bonus_for_check)}\n")
-            content.append(f"Начислено бонусов: {int(bonus_sum_for_check)}\n")
+
+            if user_subcribe_status_in_session:
+                content.append(f"Начислено бонусов (+20% по подписке): {int(bonus_sum_for_check * 1.2)}\n")
+                subcribe_discount = random.randint(5, 15)
+                
+                content.append(f"Скидка по подписке: {subcribe_discount:.2f}%\n")
+                total_sum = medium_sum * (1 - subcribe_discount / 100) - total_bonus_for_check
+
+            if not user_subcribe_status_in_session:
+                content.append(f"Начислено бонусов: {int(bonus_sum_for_check)}\n")    
             
-            total_sum = medium_sum - total_bonus_for_check
+                total_sum = medium_sum - total_bonus_for_check
+
+            if promo_status:
+                content.append(f"Скидка по промо-коду: {int(promo_discount):.2f}%\n")
+                total_sum = total_sum * (1 - int(promo_discount) / 100) 
 
             if total_sum <= 0:
                total_sum = 1

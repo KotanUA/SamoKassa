@@ -212,8 +212,6 @@ def start_message(message):
 def user_msg(user_id, text):
     bot.send_message(user_id, text)
 
-
-
 @bot.message_handler(content_types=['text'])
 def handle_text(message):
     
@@ -341,6 +339,6 @@ def handle_text(message):
             
         except Exception as e:
             print(f"Ошибка записи: {e}")
-            bot.send_message(message.chat.id, "❌ Произошла ошибка при сохранении заказа.")
+            bot.send_message(message.chat.id, "Произошла ошибка при сохранении заказа.")
 
 bot.infinity_polling()
