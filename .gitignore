@@ -6,9 +6,12 @@ __pycache__/
 # C extensions
 *.so
 
+<<<<<<< HEAD
 #Credits
 credentials.json
 
+=======
+>>>>>>> 90a8cc71c256d7d6f40e02d5ada6d44cc97b2945
 # Distribution / packaging
 .Python
 build/
