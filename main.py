@@ -77,7 +77,6 @@ def randome_quote_for_menu():
         "Не теряйте бонусы! Оформите бонусную карту магазина!",
         "Экономьте деньги вместе с подпиский 'SamoKassa PREMIUM'",
         "Прогноз погоды на сегодня: денежный дождь с 7:00 до 23:59"
-        "Мы не можем это оплатить, извините",
         "Желаем вам отличного настроения!",
         "Пакетик нужен?"
     ]
@@ -87,7 +86,6 @@ def randome_quote_for_menu():
         "Даже мы в шоке с таких цен",
         "Не теряйте бонусы! Оформите бонусную карту магазина!",
         "Прогноз погоды на сегодня: денежный дождь с 7:00 до 23:59",
-        "Мы не можем это оплатить, извините",
         "Желаем вам отличного настроения!",
         "Пакетик нужен?"
     ]
@@ -97,7 +95,6 @@ def randome_quote_for_menu():
         "Даже мы в шоке с таких цен",
         "Экономьте деньги вместе с подпиский 'SamoKassa PREMIUM'",
         "Прогноз погоды на сегодня: денежный дождь с 7:00 до 23:59",
-        "Мы не можем это оплатить, извините",
         "Желаем вам отличного настроения!",
         "Пакетик нужен?"
     ]  
@@ -512,8 +509,15 @@ def product_choice():
     content = Text()
 
     while i < len(product_list):
-        content.append(f"[{product_list[i].product_id}]Название: {product_list[i].product_name}, цена: {product_list[i].product_price} грн\n", style="bold")
-        
+        content.append(f"ID: ", style="bold")
+        content.append(f"{product_list[i].product_id}", style="bold blue")
+        content.append(" | ", style="dim")
+        content.append("Название: ", style="bold")
+        content.append(f"{product_list[i].product_name}", style="bold yellow")
+        content.append(" | ", style="dim")
+        content.append("Цена: ", style="bold")
+        content.append(f"{product_list[i].product_price}грн\n", style="bold green")
+
         i += 1
 
     console.print(Panel(content, title=f"Список товаров SamoKassa"))
@@ -600,11 +604,11 @@ def total_check(total_sum):
                 if active_event in [2] and total_sum >= events.events_list[active_event].event_req:
                     total_bonus = round(discount_card_remove + bonus_sum * 2.35, 0)
 
-            #if active_event == 999:
             discount.discountcard_bonus_action("add", user_id_in_session, total_bonus)
 
-           # else:    
-                #discount.discountcard_bonus_action("remove", user_id_in_session, discount_card_remove)
+            global user_bonus_in_session
+            user_bonus_in_session = total_bonus
+
         else:
             print("DEBUG: Валидация не пройдена, операция отменена.")
 

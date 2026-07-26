@@ -4,6 +4,11 @@ from email.mime.text import MIMEText
 import random
 from datetime import datetime
 
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
 def cat_quote():
     quotes = [
         "Даже мы в шоке с таких цен",
@@ -20,8 +25,8 @@ def cat_quote():
 def accaunt_create_mail(target_mail, secret_code, user_name):
     smtp_server = "smtp.gmail.com"
     smtp_port = 587
-    sender_email = "samokassa.info@gmail.com"
-    password = "tqoh rbgb cxmp fgns"  # Специальный пароль приложения
+    sender_email = os.getenv("SENDER_EMAIL")
+    password = os.getenv("APP_PASSWORD")
 
     receiver_email = target_mail
 
@@ -51,8 +56,8 @@ def accaunt_create_mail(target_mail, secret_code, user_name):
 def password_reset_mail(target_mail, secret_code, user_name):
     smtp_server = "smtp.gmail.com"
     smtp_port = 587
-    sender_email = "samokassa.info@gmail.com"
-    password = "tqoh rbgb cxmp fgns"  # Специальный пароль приложения
+    sender_email = os.getenv("SENDER_EMAIL")
+    password = os.getenv("APP_PASSWORD")
 
     receiver_email = target_mail
 
@@ -82,8 +87,8 @@ def password_reset_mail(target_mail, secret_code, user_name):
 def welcome_mail(target_mail, user_id, user_name, user_password):
     smtp_server = "smtp.gmail.com"
     smtp_port = 587
-    sender_email = "samokassa.info@gmail.com"
-    password = "tqoh rbgb cxmp fgns"  # Специальный пароль приложения
+    sender_email = os.getenv("SENDER_EMAIL")
+    password = os.getenv("APP_PASSWORD")
 
     receiver_email = target_mail
 
@@ -115,8 +120,8 @@ def welcome_mail(target_mail, user_id, user_name, user_password):
 def send_mail(target_mail, sum_wo_pdv, sum_with_disc, discount, total_sum, basket, user_card, user_bank_code, mono_code, check_number):
     smtp_server = "smtp.gmail.com"
     smtp_port = 587
-    sender_email = "samokassa.info@gmail.com"
-    password = "tqoh rbgb cxmp fgns" # Специальный пароль приложения
+    sender_email = os.getenv("SENDER_EMAIL")
+    password = os.getenv("APP_PASSWORD")
 
     receiver_email = target_mail
 
