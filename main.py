@@ -388,7 +388,7 @@ def user_info():
         content.append("Подписка 'SamoKassa PREMIUM' активна\n", style="bold yellow")
 
     if user_subcribe_status_in_session == False:
-        content.append("Подписка 'SamoKassa PREMIUM' не активна\n", style="bold gray")                 
+        content.append("Подписка 'SamoKassa PREMIUM' не активна\n", style="bold dim")                 
 
     content.append("─" * 36 + "\n", style="dim\n")
 
@@ -414,7 +414,7 @@ def user_info():
         info_choice.append("─" * 36 + "\n", style="dim\n")
 
         info_choice.append("[6] Подключить Подписку 'SamoKassa PREMIUM'\n", style="bold yellow")
-        info_choice.append("[7] Отключить Подписку 'SamoKassa PREMIUM'\n", style="bold gray")
+        info_choice.append("[7] Отключить Подписку 'SamoKassa PREMIUM'\n", style="bold dim")
 
         info_choice.append("─" * 36 + "\n", style="dim\n")
 
@@ -581,12 +581,6 @@ def total_check(total_sum):
     if active_event != 999 and active_event not in [2]:
         global event_discount_sum
         event_discount_sum = total_sum * events.events_list[active_event].event_discount
-
-    # 5. Процент скидки (с защитой от деления на 0)
-    if total_sum > 0:
-        discount_percent = ((total_sum - event_discount_sum) / total_sum) * 100
-    else:
-        discount_percent = 0.0
 
 
     def bonus_action_in_check():
