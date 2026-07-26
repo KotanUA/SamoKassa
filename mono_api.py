@@ -92,34 +92,34 @@ def mono_pay(amount_uah: float, order_id: str, timeout_seconds: int = 120):
 
     show_qr_in_panel(pay_url)
 
-    print("Ожидаем оплаты...")
-    status_url = f"https://api.monobank.ua/api/merchant/invoice/status?invoiceId={invoice_id}"
+    with console.status("Ожидаем оплаты...", spinner="dots"):
+        status_url = f"https://api.monobank.ua/api/merchant/invoice/status?invoiceId={invoice_id}"
     
-    start_time = time.time()
-    
-    while time.time() - start_time < timeout_seconds:
-        # Запрашиваем статус
-        status_res = requests.get(status_url, headers=headers).json()
-        current_status = status_res.get("status")
-        fail_reason = status_res.get("failureReason")
+        start_time = time.time()
+        
+        while time.time() - start_time < timeout_seconds:
+            # Запрашиваем статус
+            status_res = requests.get(status_url, headers=headers).json()
+            current_status = status_res.get("status")
+            fail_reason = status_res.get("failureReason")
 
-        if current_status == "success":
-            print("\nОплата прошла успешно!")
-            print(f"Статус оплаты ---> {current_status} <---")
+            if current_status == "success":
+                print("\nОплата прошла успешно!")
+                print(f"Статус оплаты ---> {current_status} <---")
 
-            payment_info_data = status_res.get("paymentInfo") or {}
-            # Возвращаем полный ответ
-            return {
-                "success": True,
-                "paymentInfo": {
-                    "maskedPan": payment_info_data.get("maskedPan"),
-                    "paymentSystem": payment_info_data.get("paymentSystem")
+                payment_info_data = status_res.get("paymentInfo") or {}
+                # Возвращаем полный ответ
+                return {
+                    "success": True,
+                    "paymentInfo": {
+                        "maskedPan": payment_info_data.get("maskedPan"),
+                        "paymentSystem": payment_info_data.get("paymentSystem")
+                    }
                 }
-            }
 
-        elif current_status in ["failure", "expired"]:
-            print(f"Оплата не удалась! Причина: {fail_reason}")
-            return False
+            elif current_status in ["failure", "expired"]:
+                print(f"Оплата не удалась! Причина: {fail_reason}")
+                return False
 
         # Ждем 3 секунды перед следующей проверкой
         print(".", end="", flush=True)
@@ -156,37 +156,37 @@ def subcribe_mono_pay(user_id: str, timeout_seconds: int = 120):
 
     show_qr_in_panel(pay_url)
 
-    print("Ожидаем оплаты...")
-    status_url = f"https://api.monobank.ua/api/merchant/subscription/status?subscriptionId={subscriptionId}"
+    with console.status("Ожидаем оплаты...", spinner="dots"):
+        status_url = f"https://api.monobank.ua/api/merchant/subscription/status?subscriptionId={subscriptionId}"
     
-    start_time = time.time()
-    
-    while time.time() - start_time < timeout_seconds:
-        status_res = requests.get(status_url, headers=headers).json()
-        current_status = status_res.get("status")
-        fail_reason = status_res.get("failureReason")
-
-        # 1. Успешная оплата
-        if current_status == "active":
-            print("\nПодписка успешно подключена!")
-
-            sub_id = status_res.get("subscriptionId")
-            if change_info.subcribe_activate(user_id, sub_id, current_status):
-
-                return True
-
-            else:
-                print("Ошибка оформления подписки! Повторите попытку.") 
-
-        # 2. Ошибка или отмена платежа
-        elif current_status in ["failed", "expired", "canceled"]:
-            print(f"\nОплата не удалась! Статус: {current_status}. Причина: {fail_reason}")
-            return False
+        start_time = time.time()
         
-        time.sleep(2)  # Пауза 2 секунды между проверками
+        while time.time() - start_time < timeout_seconds:
+            status_res = requests.get(status_url, headers=headers).json()
+            current_status = status_res.get("status")
+            fail_reason = status_res.get("failureReason")
 
-    print("\n Время ожидания оплаты истекло.")
-    return {"success": False, "status": "timeout"}
+            # 1. Успешная оплата
+            if current_status == "active":
+                print("\nПодписка успешно подключена!")
+
+                sub_id = status_res.get("subscriptionId")
+                if change_info.subcribe_activate(user_id, sub_id, current_status):
+
+                    return True
+
+                else:
+                    print("Ошибка оформления подписки! Повторите попытку.") 
+
+            # 2. Ошибка или отмена платежа
+            elif current_status in ["failed", "expired", "canceled"]:
+                print(f"\nОплата не удалась! Статус: {current_status}. Причина: {fail_reason}")
+                return False
+            
+            time.sleep(2)  # Пауза 2 секунды между проверками
+
+        print("\n Время ожидания оплаты истекло.")
+        return {"success": False, "status": "timeout"}
 
 def subcribe_mono_validation(sub_id: str, timeout_seconds: int = 120):
     headers = {
