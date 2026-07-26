@@ -17,6 +17,7 @@ import mono_api
 import telegram
 import test
 import promo_check
+import all_users_buys
 
 import os
 from dotenv import load_dotenv
@@ -24,6 +25,8 @@ from dotenv import load_dotenv
 from rich.console import Console
 from rich.panel import Panel
 from rich.text import Text
+from rich.table import Table
+from rich.prompt import Prompt, Confirm
 
 load_dotenv()
 
@@ -44,7 +47,7 @@ user_id_in_session = 0000
 user_mail_in_session = "testovich@gmail.com"
 user_name_in_session = "Testovich"
 user_password_in_session = 0000
-user_discount_card_in_session = "0000 0000"
+user_discount_card_in_session = "0000-0000"
 user_bonus_in_session = "0"
 active_2fa_in_session = False
 
@@ -67,6 +70,51 @@ products_in_basket = False
 
 event_discount_sum = 0
 status = ["Ожидает выдачи", "Выдан", "Отменен"]
+
+def randome_quote_for_menu():
+    quotes = [
+        "Даже мы в шоке с таких цен",
+        "Не теряйте бонусы! Оформите бонусную карту магазина!",
+        "Экономьте деньги вместе с подпиский 'SamoKassa PREMIUM'",
+        "Прогноз погоды на сегодня: денежный дождь с 7:00 до 23:59"
+        "Мы не можем это оплатить, извините",
+        "Желаем вам отличного настроения!",
+        "Пакетик нужен?"
+    ]
+
+    if user_subcribe_status_in_session:
+        quotes = [
+        "Даже мы в шоке с таких цен",
+        "Не теряйте бонусы! Оформите бонусную карту магазина!",
+        "Прогноз погоды на сегодня: денежный дождь с 7:00 до 23:59",
+        "Мы не можем это оплатить, извините",
+        "Желаем вам отличного настроения!",
+        "Пакетик нужен?"
+    ]
+
+    if user_discount_card_in_session != "0000-0000":
+        quotes = [
+        "Даже мы в шоке с таких цен",
+        "Экономьте деньги вместе с подпиский 'SamoKassa PREMIUM'",
+        "Прогноз погоды на сегодня: денежный дождь с 7:00 до 23:59",
+        "Мы не можем это оплатить, извините",
+        "Желаем вам отличного настроения!",
+        "Пакетик нужен?"
+    ]  
+
+    if user_discount_card_in_session != "0000-0000" and user_subcribe_status_in_session:
+        quotes = [
+        "Даже мы в шоке с таких цен",
+        "Прогноз погоды на сегодня: денежный дождь с 7:00 до 23:59",
+        "Мы не можем это оплатить, извините",
+        "Желаем вам отличного настроения!",
+        "Режим 'Экономия PRO MAX' успешно активирован!",
+        "Пакетик нужен?"
+    ]      
+
+    random_quote = random.choice(quotes)
+
+    return random_quote
 
 def generate_random_code(length=7):
     # Собираем наборы символов: буквы (A-Z, a-z) + цифры (0-9)
@@ -289,7 +337,7 @@ def user_telegram_link(telegram_id):
 
     telegram.send_push_notification(telegram_id, f"Здравствуйте, {user_name_in_session}.\n Ваш код для привязки Telegram: `{tg_code}`")
 
-    tg_code_input = input("Введите код для привязки Telegram: ")
+    tg_code_input = Prompt.ask("[bold]Введите код для привязки [bold blue]Telegram[/bold blue] [/bold]")
 
     while True:
         if tg_code_input == tg_code:
@@ -352,62 +400,57 @@ def user_info():
 
     console.print(Panel(content, title=f"Информация про аккаунт {user_name_in_session}(ID: {user_id_in_session})"))    
 
-    info_choise = int(input("Введите номер действия: "))
+    info_choise = Prompt.ask("[bold]Введите номер действия [/bold]", choices=["1", "2"])
 
     info_choice = Text()
 
-    if info_choise == 1:
+    if info_choise == "1":
         info_choice.append("[1] Изменить пароль\n", style="bold")
         info_choice.append("[2] Изменить имя\n", style="bold")
         info_choice.append("[3] Изменить почту\n", style="bold")
-        info_choice.append("[4] Привязать карту\n", style="bold")
 
         info_choice.append("─" * 36 + "\n", style="dim\n")
 
-        info_choice.append("[5] Зарегистрировать скидочную карту\n", style="bold blue")
-        info_choice.append("[6] Привязать Telegram\n", style="bold blue")
+        info_choice.append("[4] Зарегистрировать скидочную карту\n", style="bold blue")
+        info_choice.append("[5] Привязать Telegram\n", style="bold blue")
 
         info_choice.append("─" * 36 + "\n", style="dim\n")
 
-        info_choice.append("[7] Подключить Подписку 'SamoKassa PREMIUM'\n", style="bold yellow")
-        info_choice.append("[8] Отключить Подписку 'SamoKassa PREMIUM'\n", style="bold gray")
+        info_choice.append("[6] Подключить Подписку 'SamoKassa PREMIUM'\n", style="bold yellow")
+        info_choice.append("[7] Отключить Подписку 'SamoKassa PREMIUM'\n", style="bold gray")
 
         info_choice.append("─" * 36 + "\n", style="dim\n")
 
-        info_choice.append("[9] Включить 2FA\n", style="bold green")
-        info_choice.append("[10] Отключить 2FA\n", style="bold red")
+        info_choice.append("[8] Включить 2FA\n", style="bold green")
+        info_choice.append("[9] Отключить 2FA\n", style="bold red")
 
         info_choice.append("─" * 36 + "\n", style="dim\n")
 
-        info_choice.append("[11] Назад\n", style="bold")
+        info_choice.append("[10] Назад\n", style="bold")
 
         console.print(Panel(info_choice, title=f"Редактирование аккаунта"))
 
-        change_info_choice = int(input("Введите номер изменения: "))
+        change_info_choice = Prompt.ask("[bold]Введите [bold blue]номер изменения[/bold blue][/bold]", choices=['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'])
 
-        if change_info_choice == 1:
-            new_password = int(input("Введите новый пароль: "))
+        if change_info_choice == "1":
+            new_password = int(Prompt.ask("[bold]Введите [bold blue]новый пароль[/bold blue] [/bold]"))
             change_info.user_password_change(user_id_in_session, new_password)
 
-        if change_info_choice == 2:
-            new_name = input("Введите новое имя: ")
+        if change_info_choice == "2":
+            new_name = Prompt.ask("[bold]Введите [bold blue]новое имя[/bold blue] [/bold]")
             change_info.user_name_change(user_id_in_session, new_name) 
 
-        if change_info_choice == 3:
+        if change_info_choice == "3":
             pass
 
-        if change_info_choice == 4:
-            user_card_input = input("Введите номер желаемой карты: ")
-            change_info.user_card_link(user_id_in_session, user_card_input)
-
-        if change_info_choice == 5:
+        if change_info_choice == "4":
             discount.user_discount_create(user_id_in_session)
 
-        if change_info_choice == 6:
-            user_telegram_uid = input("Введите ваш Telegram UID: ")
+        if change_info_choice == "5":
+            user_telegram_uid = Prompt.ask("[bold]Введите ваш [bold blue]Telegram UID[/bold blue] [/bold]")
             user_telegram_link(user_telegram_uid)
 
-        if change_info_choice == 7:
+        if change_info_choice == "6":
 
             if user_subcribe_status_in_session == False:
 
@@ -418,7 +461,7 @@ def user_info():
             else:
                 print("Подписка 'SamoKassa PREMIUM' уже активна!")        
 
-        if change_info_choice == 8:
+        if change_info_choice == "7":
 
             if change_info.subcribe_validation(user_id_in_session):
                 if mono_api.subcribe_mono_cancel(change_info.sub_id_value, user_id_in_session):
@@ -431,16 +474,16 @@ def user_info():
             else:
                 print("Подписка 'SamoKassa PREMIUM' не была активна (2)!")              
 
-        if change_info_choice == 9:
+        if change_info_choice == "8":
             change_info.activate_2fa(user_id_in_session, authorization.session_id)
 
-        if change_info_choice == 10:
+        if change_info_choice == "9":
             change_info.de_activate_2fa(user_id_in_session)    
 
-        if change_info_choice == 11:
+        if change_info_choice == "10":
             user_info()      
 
-    elif info_choise == 2:
+    elif info_choise == "2":
         menu()    
 
 class product:
@@ -477,26 +520,15 @@ def product_choice():
 
 def add_to_basket(product_id=4308, product_count = 0):
     idx = int(product_id)
-    i = product_count
-
-    #_, discount_promo_try = promo_check.promo_check("rSWcNsg8tZ")
-
-    #if product_id == 4444:
-       # print("=== ТЕСТОВЫЙ РЕЖИМ ===")
-        #if discount_promo_try:
-            #discount_promo = discount_promo_try
-
-            #print(f"Процент скидки: {discount_promo}")
-
-        #exit()
+    i = int(product_count)
 
     while i != 0:
         basket.append(product_list[idx]) 
         i -= 1
 
-        return True
-
     print(f"--- Товар '{product_list[idx].product_name}' в количестве {product_count} штук успешно добавлен в корзину! ---")
+
+    return True
 
 def basket_list():
 
@@ -517,11 +549,6 @@ def basket_list():
         num_of_basket += 1 
     
 def total_check(total_sum):
-
-    if events.event_action(1, "check"):
-
-        global active_event
-        active_event = 1
 
     while True:
         global check_number
@@ -547,9 +574,9 @@ def total_check(total_sum):
     global discount_card_remove
     discount_card_remove = float(user_bonus_in_session) - discount_card_discount
 
-    if active_event != 999:
+    if active_event != 999 and active_event not in [2]:
         global event_discount_sum
-        event_discount_sum = max(1.0, total_sum * (1 - events.events_list[active_event].event_discount))
+        event_discount_sum = total_sum * events.events_list[active_event].event_discount
 
     # 5. Процент скидки (с защитой от деления на 0)
     if total_sum > 0:
@@ -564,14 +591,20 @@ def total_check(total_sum):
             global total_bonus
             total_bonus = round(discount_card_remove + bonus_sum, 0)
 
+            if active_event in [2] and total_sum >= events.events_list[active_event].event_req:
+                total_bonus = round(discount_card_remove + bonus_sum * events.events_list[active_event].event_discount, 0)
+
             if user_subcribe_status_in_session:
                 total_bonus = round(discount_card_remove + bonus_sum * 1.2, 0) 
 
-            if active_event == 999:
-                discount.discountcard_bonus_action("add", user_id_in_session, total_bonus)
+                if active_event in [2] and total_sum >= events.events_list[active_event].event_req:
+                    total_bonus = round(discount_card_remove + bonus_sum * 2.35, 0)
 
-            else:    
-                discount.discountcard_bonus_action("remove", user_id_in_session, discount_card_remove)
+            #if active_event == 999:
+            discount.discountcard_bonus_action("add", user_id_in_session, total_bonus)
+
+           # else:    
+                #discount.discountcard_bonus_action("remove", user_id_in_session, discount_card_remove)
         else:
             print("DEBUG: Валидация не пройдена, операция отменена.")
 
@@ -580,10 +613,10 @@ def total_check(total_sum):
         global payment_status
         payment_status = False 
 
-        used_promo_choice = input("Использовать промо-код? (Да/нет): ").lower()
+        used_promo_choice = Confirm.ask("[bold]Использовать [bold yellow]промо-код[/bold yellow]? [/bold]")
 
-        if used_promo_choice == "да":
-            user_promo_input = input("Введите промо-код: ")
+        if used_promo_choice:
+            user_promo_input = Prompt.ask("[bold]Введите [bold yellow]промо-код[/bold yellow] [/bold]")
 
             global promo_status
 
@@ -598,7 +631,7 @@ def total_check(total_sum):
             else:
                 promo_status = False
 
-        elif used_promo_choice == "нет":
+        elif not used_promo_choice:
             promo_status = False
 
         else:
@@ -623,15 +656,16 @@ def total_check(total_sum):
 
         medium_sum = basket_sum
 
-        if active_event != 999:
+        if active_event != 999 and active_event not in [2]:
             content.append(f"Сумму со скидкой без ПДВ: {event_discount_sum_for_check:.2f} грн\n", style="bold")
-            content.append(f"Скидка: {events.events_list[active_event].screen_discount:.2f}%\n", style="bold")
+            content.append(f"Скидка: {events.events_list[active_event].screen_discount:.2f}%\n", style="bold green")
             medium_sum = event_discount_sum_for_check
             content.append(f"Сумма со скидкой и ПДВ: {medium_sum * 1.2:.2f} грн\n", style="bold")
-            content.append(f"ПДВ (20%): {medium_sum * 0.2:.2f} грн\n", style="bold")
+            content.append(f"ПДВ (20%): {medium_sum * 0.2:.2f} грн\n", style="bold red")
 
-        content.append(f"Сумма с ПДВ: {medium_sum * 1.2:.2f} грн\n", style="bold")
-        content.append(f"ПДВ (20%): {medium_sum * 0.2:.2f} грн\n", style="bold")
+        else:
+            content.append(f"Сумма с ПДВ: {medium_sum * 1.2:.2f} грн\n", style="bold")
+            content.append(f"ПДВ (20%): {medium_sum * 0.2:.2f} грн\n", style="bold red")
         if user_discount_card_in_session != "0000 0000":
 
             if total_bonus_for_check > medium_sum:
@@ -645,13 +679,18 @@ def total_check(total_sum):
             content.append(f"Списано бонусов: {int(total_bonus_for_check)}\n", style="bold blue")
 
             if user_subcribe_status_in_session:
-                content.append(f"Начислено бонусов (+20% по подписке): {int(bonus_sum_for_check * 1.2)}\n", style="bold yellow")
+
+                if active_event in [2] and basket_sum >= events.events_list[active_event].event_req:
+                    content.append(f"Начислено бонусов (+{events.events_list[active_event].screen_discount + 20}%): {int(bonus_sum_for_check * 2.35)}\n", style="bold yellow")
                 subcribe_discount = random.randint(5, 15)
                 
                 content.append(f"Скидка по подписке: {subcribe_discount:.0f}%\n", style="bold yellow")
                 total_sum = medium_sum * (1 - subcribe_discount / 100) - total_bonus_for_check
 
-            if not user_subcribe_status_in_session:
+            if active_event in [2] and basket_sum >= events.events_list[active_event].event_req and not user_subcribe_status_in_session:
+                content.append(f"Начислено бонусов (+{events.events_list[active_event].screen_discount}%): {int(bonus_sum_for_check * events.events_list[active_event].event_discount)}\n", style="bold yellow")
+
+            else:
                 content.append(f"Начислено бонусов: {int(bonus_sum_for_check)}\n", style="bold yellow")    
             
                 total_sum = medium_sum - total_bonus_for_check
@@ -690,9 +729,9 @@ def total_check(total_sum):
                 print("Ошибка оплаты.") 
 
         if payment_status == True:
-            email_send_choice = input("Отправить чек на электронную почту?: ").strip().lower()
+            email_send_choice = Confirm.ask("Отправить чек на электронную почту? ")
 
-            if email_send_choice == "да":
+            if email_send_choice:
                 user_email = user_mail_in_session
 
                 emails.send_mail(user_email, basket_sum, total_sum, float(user_bonus_in_session), total_sum * 1.2, basket, user_payment_card, user_bank_name, "visa", check_number)
@@ -723,18 +762,26 @@ def total_check(total_sum):
 def menu():
     global user_is_authorized
 
-    menu = Text()
+    i = 0
+    while i < len(events.events_list):
+        if events.event_action(i, "check"):
+
+            global active_event
+            active_event = i
+
+            break
+
+        i += 1
 
     while True:
 
         if not user_is_authorized:
-            print("Вы уже зарегистрированы?")
-            login_choice = input("Введите ответ (Да/Нет): ").strip().lower()
+            login_choice = Confirm.ask("[bold yellow]Вы уже зарегистрированы? [/bold yellow]")
 
-            if login_choice == "нет":
-                account_name = input("Введите желаемое имя: ")
-                account_email = input("Введите почту: ")
-                account_password = input("Введите пароль: ")
+            if not login_choice:
+                account_name = Prompt.ask("[bold]Введите желаемое [bold blue]имя[/bold blue] [/bold]")
+                account_email = Prompt.ask("[bold]Введите [bold blue]почту[/bold blue] [/bold]")
+                account_password = Prompt.ask("[bold]Введите [bold blue]пароль[/bold blue] [/bold]")
 
                 if not user_name_check(account_name):
                     authorization.user_account_create(account_name, account_email, account_password)
@@ -744,11 +791,10 @@ def menu():
                     print("Имя занято! Введите другое имя.")  
                     continue  # Повторяем шаг без рекурсии
 
-            elif login_choice == "да":
-                user_input_id = input("Введите ID аккаунта для авторизации: ")
+            elif login_choice:
+                user_input_id = Prompt.ask("[bold]Введите [bold blue]ID[/bold blue] аккаунта для авторизации [/bold]")
 
                 if authorization.user_account_login(user_input_id):
-                    # Успешный вход - продолжается выполнение ниже
                     pass
                 else:
                     print(f"Аккаунт {user_input_id} не найден в базе!")
@@ -760,33 +806,86 @@ def menu():
 
         #Меню
 
-        menu.append(f"{user_name_in_session}, рады видеть Вас!\n", style="bold")
+        left_menu = Text()
 
-        menu.append("─" * 36 + "\n", style="dim\n")
+        left_menu.append(f"{user_name_in_session}, рады видеть Вас!\n", style="bold cyan")
 
-        menu.append("[1] Перейти к покупке товаров\n", style="bold")
-        menu.append("[2] Пробить онлайн заказ\n", style="bold")
-        menu.append("[3] Информация про аккаунт\n", style="bold")
+        left_menu.append("─" * 36 + "\n", style="dim\n")
 
-        menu.append("─" * 36 + "\n", style="dim\n")
+        left_menu.append("[1] Перейти к покупке товаров\n", style="bold")
+        left_menu.append("[2] Пробить онлайн заказ\n", style="bold")
+        left_menu.append("[3] Информация про аккаунт\n", style="bold")
 
-        menu.append("[4] Сменить аккаунт\n", style="yellow bold")
-        menu.append("[5] Выйти из программы\n", style="red bold")
+        left_menu.append("─" * 36 + "\n", style="dim\n")
 
-        console.print(Panel(menu, title=f"SamoKassa 0.1 MENU"))
+        left_menu.append("[4] Сменить аккаунт\n", style="yellow bold")
+        left_menu.append("[5] Выйти из программы\n", style="red bold")
 
-        action_user_choice = int(input("Выберите действие: ").strip())
+        right_info = Text()
 
-        if action_user_choice == 1:
+        if active_event != 999:
+            
+            right_info.append("Акция дня:\n", style="bold cyan")
+            right_info.append("─" * 10 + "\n", style="dim")
+
+            right_info.append("Название: ", style="bold")
+            right_info.append(f"{events.events_list[active_event].event_name}\n", style="bold blue")
+            right_info.append("Условие акции: покупка больше чем на ", style="bold")
+            right_info.append(f"{events.events_list[active_event].event_req} грн\n", style="bold green")
+
+            if events.events_list[active_event].event_discount > 0.9:
+                right_info.append("Дополнительные бонусы: ", style="bold")
+                right_info.append(f"{events.events_list[active_event].screen_discount}%\n", style="bold yellow")
+
+            else:
+                right_info.append("Скидка: ", style="bold")
+                right_info.append(f"{events.events_list[active_event].screen_discount}%\n", style="bold yellow")
+
+        else:
+
+            quote = randome_quote_for_menu()
+            all_user_buys_for_menu = all_users_buys.check_all_buys(user_id_in_session)
+
+            right_info.append("Ваш профиль: \n", style="bold cyan")
+            right_info.append("─" * 10 + "\n", style="dim")
+
+            right_info.append("Статус PREMIUM: ", style="bold")
+
+            if user_subcribe_status_in_session:
+                right_info.append("Активен \n", style="bold yellow")
+
+            else:
+                right_info.append("Не активен \n", style="bold dim")
+
+            right_info.append("Бонусная карта: ", style="bold")
+            right_info.append(f"{user_discount_card_in_session}\n", style="bold green")
+            right_info.append("Количество бонусов: ", style="bold")
+            right_info.append(f"{user_bonus_in_session}\n", style="bold blue")
+            right_info.append("Количество покупок: ", style="bold")
+            right_info.append(f"{all_user_buys_for_menu}\n", style="bold blue") 
+
+            right_info.append("─" * 20 + "\n", style="dim") 
+            right_info.append(f"{quote}\n", style="bold green")
+
+        grid = Table.grid(expand=True)
+        grid.add_column()
+        grid.add_column(justify="right")
+
+        grid.add_row(left_menu, right_info)
+
+        # 4. Выводим всё в одной Панели
+        console.print(Panel(grid, title="SamoKassa 0.1 MENU"))
+
+        action_user_choice = Prompt.ask("[bold]Выберете действие [/bold]", choices=["1", "2", "3", "4", "5"])
+
+        if action_user_choice == "1":
             product_choice()
 
             # Внутренний цикл добавления товаров
             while True:
-                user_input = input(
-                    "Введите ID и кол-во через запятую (или 'выйти'): "
-                ).strip().lower()
+                user_input = Prompt.ask("[bold]Введите [bold blue]номер товаров[/bold blue] и [bold yellow]жилаемо кол-во[/bold yellow] через запятую ([bold red]Для выхода - 'выход'[/bold red]) [/bold]").strip().lower()
 
-                if user_input == "выйти":
+                if user_input == "выход":
                     break 
 
                 elif user_input != "":    
@@ -804,9 +903,9 @@ def menu():
                         print("Ошибка: введите два числа через запятую (например: 0, 2)!")
                         continue
 
-                    more = input("Добавить еще товар? (да/нет): ").strip().lower()
-                    if more in ["нет", "н", "no", "n"]:
-                        break  # Возврат в главное меню         
+                    more = Confirm.ask("[bold]Добавить еще товар?[/bold]")
+                    if not more:
+                        break       
 
                 else:
                     print("Вы ничего не ввели!")
@@ -820,8 +919,8 @@ def menu():
                 pass   
                       
 
-        if action_user_choice == 2:
-            order_number = input("Введите номер заказа: ")
+        if action_user_choice == "2":
+            order_number = Prompt.ask("[bold]Введите [bold blue]номер заказа [/bold blue] [/bold]")
 
             # 1. Распаковываем кортеж в ДВЕ переменные
             current_order_ids, order_found = online_order_check(order_number)   
@@ -838,17 +937,17 @@ def menu():
             elif not user_is_owner_of_order or order_is_get:
                 menu()
 
-        if action_user_choice == 3:
+        if action_user_choice == "3":
             user_info()            
 
-        if action_user_choice == 4:
+        if action_user_choice == "4":
             user_is_authorized = False
             authorization.user_account_unlogin(user_id_in_session)
 
             print("Вы вышли из аккаунта.")
             continue  # Возвращает в начало к авторизации
 
-        if action_user_choice == 5:
+        if action_user_choice == "5":
             print("Завершение работы...")
 
             exit()

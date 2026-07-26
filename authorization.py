@@ -11,6 +11,12 @@ import emails
 import change_info
 import discount
 
+from rich.console import Console
+from rich.panel import Panel
+from rich.text import Text
+from rich.table import Table
+from rich.prompt import Prompt, Confirm
+
 scopes = [
     "https://spreadsheets.google.com/feeds",
     "https://www.googleapis.com/auth/spreadsheets",
@@ -34,7 +40,7 @@ def user_account_create(name, email, password):
         emails.accaunt_create_mail(email, register_code, name)
 
         while True:
-            user_input_code = input("Введите код регистрации: ")
+            user_input_code = Prompt.ask("[bold]Введите [bold yellow]код[/bold yellow] регистрации [/bold]")
 
             if user_input_code == register_code:
                 #Если код верный - создаеться аккаунт
@@ -78,7 +84,7 @@ def user_account_login(account_id):
 
     if email_value and name_value and password_value:
         while True:
-            user_password_input = input("Введите пароль от аккаунта (0 если забыли): ").strip()
+            user_password_input = Prompt.ask("[bold]Введите [bold yellow]пароль[/bold yellow] от аккаунта ([bold red]0 если забыли[/bold red]) [/bold]").strip()
 
             # --- СЦЕНАРИЙ 1: Забыл пароль ---
             if user_password_input == "0":
@@ -89,7 +95,7 @@ def user_account_login(account_id):
                 emails.password_reset_mail(email_value, password_reset_code, name_value)
 
                 print("Код для восстановления отправлен на почту.")
-                password_reset_code_input = input("Введите код для восстановления: ").strip()
+                password_reset_code_input = Prompt.ask("[bold]Введите [bold blue]код[/bold blue] для восстановления [/bold]").strip()
 
                 if password_reset_code_input == password_reset_code:
                     print("Код подтвержден! Меняем пароль...")
@@ -141,8 +147,6 @@ def user_account_login(account_id):
                             # Очищаем сессию в таблице при неудаче
                             sheet.update_cell(row_index, 8, "Неактивна")
                             return False
-
-                    # --- АВТОРИЗАЦИЯ УСПЕШНА ---
 
                     if change_info.subcribe_validation(account_id):
                         main.user_subcribe_status_in_session = True
@@ -217,5 +221,6 @@ def user_account_unlogin(account_id):
     main.user_telegram_uid_in_session = "0"
     main.active_2fa_in_session = False
     main.user_subcribe_status_in_session = False
+    main.user_bonus_in_session = 0
 
     return True

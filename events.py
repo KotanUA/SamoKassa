@@ -21,10 +21,11 @@ class event:
         self.event_req = event_req #Требования для получения скидки
         self.screen_discount = screen_discount
 
-sale_15 = event(event_name="Безумная распродажа", event_id=1, event_discount=0.85, screen_discount = 30, event_status=False, event_req=300)
-sale_10 = event(event_name="Безумные выходные", event_id=2, event_discount=0.9, screen_discount = 10, event_status=False, event_req="sun")
+sale_15 = event(event_name="Безумная распродажа", event_id=0, event_discount=0.85, screen_discount = 30, event_status=False, event_req=300)
+sale_10 = event(event_name="Безумные выходные", event_id=1, event_discount=0.9, screen_discount = 10, event_status=False, event_req="sun")
+fire_bonus = event(event_name="Горячие бонусы", event_id=2, event_discount=1.15, screen_discount = 15, event_status=False, event_req=250)
 
-events_list = [sale_15, sale_10]
+events_list = [sale_15, sale_10, fire_bonus]
 
 def event_action(event_id, action):
     sheet = client.open("SamoKassaEVENTS").sheet1

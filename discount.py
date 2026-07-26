@@ -69,7 +69,6 @@ def discount_card_operation(account_id):
         if not row:
             continue
 
-        # ВАЖНО: UID (ID аккаунта) находится во 2-м столбце (Колонка B -> row[1])
         card_uid = row[1].strip() if len(row) > 1 else ""
 
         if card_uid == search_value:
