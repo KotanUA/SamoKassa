@@ -17,18 +17,19 @@ from rich.text import Text
 from rich.table import Table
 from rich.prompt import Prompt, Confirm
 
-scopes = [
-    "https://spreadsheets.google.com/feeds",
-    "https://www.googleapis.com/auth/spreadsheets",
-    "https://www.googleapis.com/auth/drive.file",
-    "https://www.googleapis.com/auth/drive"
-]
+from supabase import create_client, Client
 
-creds = ServiceAccountCredentials.from_json_keyfile_name("credentials.json", scopes)
-client = gspread.authorize(creds)
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+SUPABASE_URL = os.getenv("SUPERBASE_URL")
+SUPABASE_KEY = os.getenv("SUPERBASE_API")
+
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 def user_account_create(name, email, password):
-    sheet = client.open("SamoKassaUSERS").sheet1
 
     main = sys.modules['__main__']
 
@@ -43,8 +44,19 @@ def user_account_create(name, email, password):
             user_input_code = Prompt.ask("[bold]Введите [bold yellow]код[/bold yellow] регистрации [/bold]")
 
             if user_input_code == register_code:
-                #Если код верный - создаеться аккаунт
-                sheet.append_row([name, user_id_create, email, password, date_now, "0000 0000 0000", "0", "Неактивна", "Отключен"])
+                
+                data = {
+                "user_name": name,
+                "user_email": email,
+                "uid": user_id_create,
+                "create_date": date_now,
+                "user_password": password,
+                "telegram_uid": 0,
+                "session_status": "Неактивна",
+                "2fa_status": "Отключен"
+                }
+                response = supabase.table("SamoKassaUSERS").insert(data).execute()
+
                 print(f"Аккаунт {name} успешно зарегистрирован! Ваш ID: {user_id_create}.")
 
                 emails.welcome_mail(email, user_id_create, name, password)
@@ -57,118 +69,120 @@ def user_account_create(name, email, password):
         print(f"Ошибка при записи: {e}")
 
 def user_account_login(account_id):
-    sheet = client.open("SamoKassaUSERS").sheet1
-    search_value = str(account_id).strip()
 
     main = sys.modules['__main__']
 
-    try:
-        # Ищем совпадение строго в столбце B (индекс 2)
-        cell = sheet.find(search_value, in_column=2)
-    except gspread.exceptions.CellNotFound:
-        print(f"ккаунт №{account_id} не найден в базе!")
-        return False
+    user_password_input = int(Prompt.ask("[bold]Введите [bold yellow]пароль[/bold yellow] от аккаунта ([bold red]0 если забыли[/bold red]) [/bold]"))
 
-    row_index = cell.row
-    print(f"\nАккаунт №{account_id} найден в базе!")
+    response = (
+        supabase.table("SamoKassaUSERS")
+        .select("*")
+        .eq("uid", account_id)
+        .eq("user_password", user_password_input)
+        .execute()
+    )
+    
+    users = response.data
 
-    # Считываем данные строки
-    row = sheet.row_values(row_index)
+    if users:
+        print("Успешный вход!")
+        user = users[0]
 
-    name_value = row[0].strip() if len(row) > 0 else ""
-    email_value = row[2].strip() if len(row) > 2 else ""
-    password_value = row[3].strip() if len(row) > 3 else ""
-    card_value = row[5].strip() if len(row) > 5 else ""
-    telegram_uid_value = row[6].strip() if len(row) > 6 else "0"
-    fa2_status = row[8].strip() if len(row) > 8 else "Отключен"
+        global session_id
+        session_id = main.generate_random_code(5)
+    else:
+        print("Неверный ID или пароль.")
+        return None
 
-    if email_value and name_value and password_value:
+    if user_password_input == 0:
+        global password_need_to_reset
+        password_need_to_reset = True
+
+        password_reset_code = main.generate_random_code(10)
+        emails.password_reset_mail(user.get("user_email"), password_reset_code, user.get("user_name"))
+
         while True:
-            user_password_input = Prompt.ask("[bold]Введите [bold yellow]пароль[/bold yellow] от аккаунта ([bold red]0 если забыли[/bold red]) [/bold]").strip()
+            print("Код для восстановления отправлен на почту.")
+            password_reset_code_input = Prompt.ask("[bold]Введите [bold blue]код[/bold blue] для восстановления [/bold]").strip()
 
-            # --- СЦЕНАРИЙ 1: Забыл пароль ---
-            if user_password_input == "0":
-                global password_need_to_reset
-                password_need_to_reset = True
+            if password_reset_code_input == password_reset_code:
+                print("Код подтвержден! Меняем пароль...")
+                change_info.user_password_change(account_id, password_reset_code)
+                user_password_input = password_reset_code
 
-                password_reset_code = main.generate_random_code(10)
-                emails.password_reset_mail(email_value, password_reset_code, name_value)
+                break
+            else:
+                print("Неверный код восстановления! Попробуйте снова.")
+                continue
 
-                print("Код для восстановления отправлен на почту.")
-                password_reset_code_input = Prompt.ask("[bold]Введите [bold blue]код[/bold blue] для восстановления [/bold]").strip()
+    elif user:
 
-                if password_reset_code_input == password_reset_code:
-                    print("Код подтвержден! Меняем пароль...")
-                    change_info.user_password_change(account_id, password_reset_code)
-                    password_value = password_reset_code
-                    user_password_input = password_reset_code
+        response = (
+            supabase.table("SamoKassaUSERS")
+            .update({"session_status": f"Активна({session_id})"})
+            .eq("uid", account_id)
+            .execute()
+        )
+
+        if user.get("telegram_uid") not in ["0", ""] and user.get("2fa_status") not in ["Отключен"]:
+            global user_telegram_uid_in_session
+            user_telegram_uid_in_session = user.get("telegram_uid")
+
+            response = (
+                supabase.table("SamoKassaUSERS")
+                .update({"2fa_status": "Ожидает"})
+                .eq("uid", account_id)
+                .execute()
+            )
+
+            print("Подтвердите вход в Telegram...")
+            main.send_2fa_request(user_telegram_uid_in_session, session_id)
+
+            timeout = 30
+            start_time = time.time()
+            confirmed = False
+
+            while time.time() - start_time < timeout:
+                current_fa2_val = supabase.table("SamoKassaUSERS").select("2fa_status").eq("uid", account_id).execute()
+                if current_fa2_val.data == "Подтвержден":
+                    confirmed = True
+                    break
+                time.sleep(2)
+
+                if confirmed:
+                    print("2FA успешно подтвержден!")
+                    global active_2fa_in_session
+
+                    main.active_2fa_in_session = True
                 else:
-                    print("Неверный код восстановления! Попробуйте снова.")
-                    continue
+                    print("❌ Время ожидания 2FA истекло или вход отклонен. Вход отменен.")
 
-            try:
-                # --- СЦЕНАРИЙ 2: Успешный ввод пароля ---
-                if user_password_input == password_value:
-                    global session_id
-                    session_id = main.generate_random_code(5)
+                    response = (
+                        supabase.table("SamoKassaUSERS")
+                        .update({"session_status": "Неактивна"})
+                        .eq("uid", account_id)
+                        .execute()
+                    )
 
-                    # Записываем активную сессию в колонку H (8)
-                    sheet.update_cell(row_index, 8, f"Активна(ID: {session_id})")
+                    return False
 
-                    if telegram_uid_value not in ["0", ""] and fa2_status not in ["Отключен"]:
-                        global user_telegram_uid_in_session
-                        user_telegram_uid_in_session = telegram_uid_value
+        if change_info.subcribe_validation(account_id):
+            main.user_subcribe_status_in_session = True
 
-                        # Перед запросом сбрасываем статус на "Ожидает", чтобы старый "Подтвержден" не сработал автоматически
-                        sheet.update_cell(row_index, 9, "Ожидает")
+        main.user_login_mail = user.get("user_email")
+        main.user_is_authorized = True
+        main.user_id_in_session = account_id
+        main.user_mail_in_session = user.get("user_email")
+        main.user_name_in_session = user.get("user_name")
+        main.user_password_in_session = user.get("user_password")
 
-                        print("Подтвердите вход в Telegram...")
-                        main.send_2fa_request(user_telegram_uid_in_session, session_id)
+        main.user_telegram_uid_in_session = user.get("telegram_uid")
 
-                        timeout = 30
-                        start_time = time.time()
-                        confirmed = False
+        discount.discount_card_validation(main.user_id_in_session)
+        return True
 
-                        # Цикл ожидания подтверждения от бота (проверяем ячейку I9)
-                        while time.time() - start_time < timeout:
-                            current_fa2_val = str(sheet.cell(row_index, 9).value or "").strip()
-                            if current_fa2_val == "Подтвержден":
-                                confirmed = True
-                                break
-                            time.sleep(2)
-
-                        if confirmed:
-                            print("2FA успешно подтвержден!")
-                            global active_2fa_in_session
-
-                            main.active_2fa_in_session = True
-                        else:
-                            print("❌ Время ожидания 2FA истекло или вход отклонен. Вход отменен.")
-                            # Очищаем сессию в таблице при неудаче
-                            sheet.update_cell(row_index, 8, "Неактивна")
-                            return False
-
-                    if change_info.subcribe_validation(account_id):
-                        main.user_subcribe_status_in_session = True
-
-                    main.user_login_mail = email_value
-                    main.user_is_authorized = True
-                    main.user_id_in_session = account_id
-                    main.user_mail_in_session = email_value
-                    main.user_name_in_session = name_value
-                    main.user_password_in_session = password_value
-                    main.user_card_in_session = card_value
-
-                    main.user_telegram_uid_in_session = telegram_uid_value
-
-                    discount.discount_card_validation(main.user_id_in_session)
-                    return True
-
-                else:
-                    print("Неверный пароль!")
-
-            except Exception as e:
-                print(e)        
+    else:
+        print("Неверный пароль!")
 
     return False
 
@@ -187,24 +201,31 @@ def user_account_unlogin(account_id):
         print("❌ Ошибка: Нет активного ID для выхода!")
         return False
 
-    sheet = client.open("SamoKassaUSERS").sheet1
-    search_value = str(target_id).strip()
-
     try:
-        # СТРОГИЙ ПОИСК (Exact Match): ищет строго "58", а не "758" или "15:58"
-        pattern = re.compile(fr"^{search_value}$")
-        cell = sheet.find(pattern, in_column=2)
         
-        row_index = cell.row
+        response = (
+            supabase.table("SamoKassaUSERS")
+            .update({"session_status": "Неактивна"})
+            .eq("uid", target_id)
+            .execute()
+        )
 
-        # 1. Меняем статус сессии в колонке H (8)
-        sheet.update_cell(row_index, 8, "Неактивна")
-
-        # 2. Меняем статус 2FA в колонке I (9)
         if main.active_2fa_in_session:
-            sheet.update_cell(row_index, 9, "Неактивен")
+
+            response = (
+                supabase.table("SamoKassaUSERS")
+                .update({"session_status": "Неактивен"})
+                .eq("uid", account_id)
+                .execute()
+            )
+
         else:
-            sheet.update_cell(row_index, 9, "Отключен")
+            response = (
+                supabase.table("SamoKassaUSERS")
+                .update({"session_status": "Отключен"})
+                .eq("uid", account_id)
+                .execute()
+            )
 
         print(f"Успешный выход из аккаунта ID {target_id}.")
 

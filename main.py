@@ -15,7 +15,7 @@ import discount
 import events
 import mono_api
 import telegram
-import test
+#import test
 import promo_check
 import all_users_buys
 
@@ -28,19 +28,16 @@ from rich.text import Text
 from rich.table import Table
 from rich.prompt import Prompt, Confirm
 
+from supabase import create_client, Client
+
+SUPABASE_URL = os.getenv("SUPERBASE_URL")
+SUPABASE_KEY = os.getenv("SUPERBASE_API")
+
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+
 load_dotenv()
 
 console = Console()
-
-scopes = [
-    "https://spreadsheets.google.com/feeds",
-    "https://www.googleapis.com/auth/spreadsheets",
-    "https://www.googleapis.com/auth/drive.file",
-    "https://www.googleapis.com/auth/drive"
-]
-
-creds = ServiceAccountCredentials.from_json_keyfile_name("credentials.json", scopes)
-client = gspread.authorize(creds)
 
 user_is_authorized = False
 user_id_in_session = 0000
@@ -211,97 +208,54 @@ def online_order_check(order_number):
     return found_product_ids, order_found
 
 def user_name_check(user_name):
-    sheet = client.open("SamoKassaUSERS").sheet1
-    all_rows = sheet.get_all_values()
-
-    # Приводим к строке и убираем пробелы, чтобы сравнение было точным
-    search_value = str(user_name).strip()
+    response = (
+        supabase.table("SamoKassaUSERS")
+        .select("*")
+        .eq("user_name", str(user_name).strip())
+        .execute()
+    )
     
-    name_found = False #Найдено ли имя
+    user_name_data = response.data
 
-    # Перебираем строки
-    for row_index, row in enumerate(all_rows, start=1):
-        
-        # Перебираем ячейки
-        for col_index, cell_value in enumerate(row):
-            
-            if cell_value.strip() == search_value:
-                name_found = True #Имя занято                      
-                break 
-            
-            # Если во внутреннем цикле флаг сработал, выходим и из внешнего цикла тоже
-        if name_found:
-            break
+    if user_name_data:
+        return True
 
-    return name_found
+    else:
+        return False
 
 def check_number_validation(input_check_number):
-    sheet = client.open("SamoKassaCHECKS").sheet1
-    all_rows = sheet.get_all_values()
-
-    search_value = str(input_check_number).strip()
+    response = (
+        supabase.table("SamoKassaCHECK")
+        .select("*")
+        .eq("check_number", input_check_number)
+        .execute()
+    )
     
-    # Перебираем строки
-    for row in all_rows:
-        # Перебираем ячейки
-        for cell_value in row:
-            if cell_value.strip() == search_value:
-                return True # Номер чека найден (занят)
-                
-    return False # Номер чека свободен
+    check_number_data = response.data
+
+    if check_number_data:
+        return True
+
+    else:
+        return False
 
 def user_telegram_try_link(account_id, telegram_uid):
-    sheet = client.open("SamoKassaUSERS").sheet1
-    all_rows = sheet.get_all_values()
-
-    # Приводим к строке и убираем пробелы, чтобы сравнение было точным
-    search_value = str(account_id).strip()
     
-    telegram_uid_has_linked = False #Привязан ли ТГ
+    try:
+        response = (
+                supabase.table("SamoKassaUSERS")
+                .update({"telegram_uid": telegram_uid})
+                .eq("uid", account_id)
+                .execute()
+            )
 
-    # Перебираем строки
-    for row_index, row in enumerate(all_rows, start=1):
+        return True
         
-        # Перебираем ячейки
-        for col_index, cell_value in enumerate(row):
-            
-            if cell_value.strip() == search_value:
-                
-                if col_index + 5 < len(row):
-                    telegram_uid_value = row[col_index + 5].strip()    
+    except Exception as e:
+        print(f"Ошибка при записи: {e}") 
 
-                    if not telegram_uid_value or telegram_uid_value == "0": 
-                        try:
+        return False       
 
-                            global user_telegram_uid_in_session
-
-                            sheet.update_cell(row_index, 7, telegram_uid)
-
-                            user_telegram_uid_in_session = telegram_uid
-
-                            print(f"Telegram успешно привязан!")
-                            telegram.send_push_notification(telegram_uid, f"{user_name_in_session}, благодорим Вас за привязку Telegram\nТеперь сюда будут приходить важные уведомления и новости SamoKassa.")
-
-                            telegram_uid_has_linked = True
-
-                            input("\nНажмите Enter, чтобы перейти в меню...")
-                            user_info() 
-          
-                        except ValueError:
-                            print(f"Ошибка: Не удалось распарсить ячейку. Содержимое: '{telegram_uid_value}'")
-
-                    else:
-                        print(f"К данному аккаунт уже привязан Telegram {telegram_uid_value}.")
-                        user_info()        
-                else:
-                    print("❌ Ошибка: Соседняя ячейка справа пустая!")
-                        
-                break 
-            
-        if telegram_uid_has_linked:
-            break
-
-    return telegram_uid_has_linked
 
 def send_2fa_request(telegram_uid: int, session_id: str):
     BOT_TOKEN = os.getenv("BOT_TOKEN") 
@@ -345,14 +299,22 @@ def user_telegram_link(telegram_id):
             return   
 
 def check_register(check_number, account_id, basket_products, total_sum, payment_card):
-    sheet = client.open("SamoKassaCHECKS").sheet1
 
     try:
-        date_now = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
 
+        now = datetime.now()
         basket_string = ", ".join(p.product_name for p in basket_products)
 
-        sheet.append_row([check_number, account_id, basket_string, date_now, total_sum, payment_card])
+        data = {
+                "check_number": check_number,
+                "uid": account_id,
+                "product_list": basket_string,
+                "total_sum": total_sum,
+                "date": now,
+                "payment_card": payment_card
+            }
+        
+        response = supabase.table("SamoKassaCHECK").insert(data).execute()
 
     except Exception as e:
         print(f"Ошибка при записи: {e}")            
@@ -364,7 +326,7 @@ def user_info():
     content.append(f"Ваше имя: {user_name_in_session}\n", style="bold")
     content.append(f"Ваш ID: {user_id_in_session}\n", style="bold")
     content.append(f"Ваша почта: {user_mail_in_session}\n", style="bold")
-    content.append(f"Ваш пароль: {"*" * len(user_password_in_session)}\n", style="bold")
+    content.append(f"Ваш пароль: ****\n", style="bold")
 
     content.append("─" * 36 + "\n", style="dim")
 
