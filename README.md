@@ -26,9 +26,9 @@
 
 ## Tech Stack
 
-**Used API:** Google Sheets API, MonoBank Test API
+**Used API:** MonoBank Test API
 
-**DataBase:** Google Sheets
+**DataBase:** Suberbase(PostgreSQL)
 
 **Email sender:** SMTP Server
 
@@ -58,6 +58,10 @@
 `SENDER_EMAIL`=почта_для_рассылки_чеков
 
 `APP_PASSWORD`=пароль_приложения_почты
+
+`SUPERBASE_URL`=Ссылка на БД
+
+`SUPERBASE_API`=Ключ от БД
 ## Roadmap
 
 В планах на реализацию:
