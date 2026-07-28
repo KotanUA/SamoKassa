@@ -1,7 +1,5 @@
 import telebot
 from telebot import types
-import gspread
-from oauth2client.service_account import ServiceAccountCredentials
 from datetime import datetime
 import random
 
@@ -10,28 +8,27 @@ from dotenv import load_dotenv
 
 import mono_api
 
+from supabase import create_client, Client
+
 load_dotenv()
+
 token = os.getenv("BOT_TOKEN") 
+
+SUPABASE_URL = os.getenv("SUPERBASE_URL")
+SUPABASE_KEY = os.getenv("SUPERBASE_API")
+
 bot = telebot.TeleBot(token)
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 # Глобальная корзина
 tg_basket = []
+total_price = 0
 
 user_is_authorized = False
 user_id_in_session = 0000
 user_name_in_session = "Nullovich"
 
 login_process = False
-
-# --- НАСТРОЙКА GOOGLE ТАБЛИЦ ---
-scope = [
-    "https://spreadsheets.google.com/feeds",
-    "https://www.googleapis.com/auth/spreadsheets",
-    "https://www.googleapis.com/auth/drive.file",
-    "https://www.googleapis.com/auth/drive"
-]
-creds = ServiceAccountCredentials.from_json_keyfile_name("credentials.json", scope)
-client = gspread.authorize(creds)
 
 class product:
     def __init__(self, product_name, product_id, product_price):
@@ -48,108 +45,42 @@ candies_roshen = product(product_name="Конфеты Roshen 'Киев вече�
 pizza_4_cheeses = product(product_name="Пицца '4 сыра'", product_id=6, product_price=350)
 apple_juice_sadochok = product(product_name="Сок Садочок 'Яблочный'", product_id=7, product_price=75)
 
+def display_basket(message):
+    if len(tg_basket) >= 1:
+
+        global total_price
+        total_price = 0
+        basket_text = "🛍️ **Список продуктов в корзине:**\n\n"
+
+        for i, prod in enumerate(tg_basket, 1):
+            basket_text += f"[{i}] {prod.product_name} - {prod.product_price} грн\n"
+            total_price += prod.product_price * 1.2
+
+        basket_text += f"\n💰 **Итого к оплате:** {total_price} грн"
+        bot.send_message(message.chat.id, basket_text, parse_mode="Markdown")
+
+    else:
+        bot.send_message(message.chat.id, "У вас нет товаров в корзине")  
+
 def user_account_login(account_id, message):
-    sheet = client.open("SamoKassaUSERS").sheet1
-    all_rows = sheet.get_all_values()
+    msg = bot.send_message(message.chat.id, "Введите пароль от аккаунта:")
 
-    search_value = str(account_id).strip()
-    account_found = False
+    response = (
+        supabase.table("SamoKassaUSERS")
+        .select("*")
+        .eq("uid", account_id)
+        .execute()
+    )
 
-    for row_index, row in enumerate(all_rows, start=1):
-        for col_index, cell_value in enumerate(row):
-            
-            if cell_value.strip() == search_value:
-                account_found = True
-                
-                # Достаем данные пользователя
-                # (убедись, что индексы колонок соответствуют твоей таблице)
-                name_value = row[col_index - 1].strip() if col_index - 1 >= 0 else ""
-                email_value = row[col_index + 1].strip() if col_index + 1 < len(row) else ""
-                password_value = row[col_index + 2].strip() if col_index + 2 < len(row) else ""
+    users = response.data
 
-                if email_value and name_value and password_value:
-                    # Запрашиваем пароль
-                    msg = bot.send_message(message.chat.id, "Введите пароль от аккаунта:")
-                    
-                    # Ждем следующее сообщение пользователя и передаем его 
-                    # в функцию check_password вместе с найденными данными
-                    bot.register_next_step_handler(
-                        msg, 
-                        check_password, 
-                        account_id, 
-                        name_value, 
-                        email_value, 
-                        password_value
-                    )
-                else:
-                    bot.send_message(message.chat.id, "Данные аккаунта повреждены.")
-                break
-                
-        if account_found:
-            break
+    if users:
+        user = users[0]
 
-    if not account_found:
-        bot.send_message(message.chat.id, f"Аккаунт с ID {account_id} не найден.")
-
-    return account_found
-
-def user_account_2fa(account_id):
-    sheet = client.open("SamoKassaUSERS").sheet1
-    search_value = str(account_id).strip()
-    try:
-        # Ищем строго во 2-й колонке (UID / B)
-        cell = sheet.find(search_value, in_column=7)
-    except gspread.exceptions.CellNotFound:
-        print(f"Аккаунт с ID {account_id} не найден при подтверждении 2FA.")
-        return False
-
-    if cell:
-        row_index = cell.row
-        # Обновляем ячейку в 9-й колонке (I -> Статус 2FA)
-        sheet.update_cell(row_index, 9, "Подтвержден")
-        print(f"2FA успешно подтвержден для аккаунта ID: {account_id} (строка {row_index})")
-        return True
-
-    return False
-
-
-@bot.callback_query_handler(func=lambda call: call.data.startswith('2fa_'))
-def handle_2fa_click(call):
-    action, session_id = call.data.split('_')[1:]
-
-    if action == "approve":
-        user_account_2fa(call.from_user.id)
-        bot.answer_callback_query(call.id, "Вход подтвержден!")
-        bot.edit_message_text("✅ Вы успешно вошли в аккаунт!", call.message.chat.id, call.message.message_id)
-
-    else:
-        bot.answer_callback_query(call.id, "Вход отклонен!")
-        bot.edit_message_text("⛔ Попытка входа заблокирована.", call.message.chat.id, call.message.message_id)      
-
-# --- 2. ФУНКЦИЯ ПРОВЕРКИ ПАРОЛЯ (ВЫЗЫВАЕТСЯ АВТОМАТИЧЕСКИ ПОСЛЕ ВВОДА) ---
-def check_password(message, account_id, name_value, email_value, password_value):
-    global user_is_authorized, user_id_in_session, user_login_mail, user_name_in_session
-    
-    user_password_input = message.text.strip()
-
-    if user_password_input == password_value:
-        # Пароль верный — обновляем глобальные переменные
-        user_is_authorized = True
-        user_id_in_session = account_id
-        user_login_mail = email_value
-        user_name_in_session = name_value
-
-        bot.send_message(
-            message.chat.id, 
-            f"Успешный вход!\n\nИмя: {name_value}\nПочта: {email_value}\nID: {account_id}"
-        )
-
-        start_message(message)
-    else:
-        # Пароль неверный — предлагаем ввести еще раз
-        msg = bot.send_message(message.chat.id, "Неверный пароль! Попробуйте еще раз:")
-        
-        # Снова отправляем на проверку в эту же функцию
+        name_value = user.get("user_name")
+        email_value = user.get("user_email")
+        password_value = user.get("user_password")
+              
         bot.register_next_step_handler(
             msg, 
             check_password, 
@@ -159,28 +90,121 @@ def check_password(message, account_id, name_value, email_value, password_value)
             password_value
         )
 
+        return True
+                
+
+    if not users:
+        bot.send_message(message.chat.id, f"Аккаунт с ID {account_id} не найден.")
+        return False
+
+
+def user_account_2fa(account_id):
+        
+    response = (
+        supabase.table("SamoKassaUSERS")
+        .update({"2fa_status": "Подтвержден"})
+        .eq("uid", account_id)
+        .execute()
+    )
+
+    print(f"2FA успешно подтвержден для аккаунта ID: {account_id}")
+    return True
+
+    #else:
+       # print("Ошибка при проверке 2FA!")
+       # return False
+
+@bot.callback_query_handler(func=lambda call: call.data.startswith('2fa_'))
+def handle_2fa_click(call):
+    # Разбираем callback: action, account_id, session_id
+    data_parts = call.data.split('_')
+    action = data_parts[1]
+    account_id = int(data_parts[2])
+    session_id = data_parts[3]
+
+    if action == "approve":
+        user_account_2fa(account_id)  # Теперь передаем правильный account_id!
+        bot.answer_callback_query(call.id, "Вход подтвержден!")
+        bot.edit_message_text(f"✅ Вход для сессии {session_id} успешно подтвержден!", call.message.chat.id, call.message.message_id)
+
+    else:
+        # Если отменили — ставим статус Отклонен
+        supabase.table("SamoKassaUSERS").update({"2fa_status": "Отклонен"}).eq("uid", account_id).execute()
+        bot.answer_callback_query(call.id, "Вход отклонен!")
+        bot.edit_message_text("⛔ Попытка входа заблокирована.", call.message.chat.id, call.message.message_id) 
+
+def check_password(message, account_id, name_value, email_value, password_value):
+    global user_is_authorized, user_id_in_session, user_login_mail, user_name_in_session
+    
+    user_password_input = message.text.strip()
+
+    response = (
+        supabase.table("SamoKassaUSERS")
+        .select("*")
+        .eq("uid", account_id)
+        .eq("user_password", user_password_input)
+        .execute()
+    )
+    
+    users = response.data
+
+    if users:
+        user = users[0]
+
+        if int(user_password_input) == password_value:
+            # Пароль верный — обновляем глобальные переменные
+            user_is_authorized = True
+            user_id_in_session = account_id
+            user_login_mail = email_value
+            user_name_in_session = name_value
+
+            bot.send_message(
+                message.chat.id, 
+                f"Успешный вход!\n\nИмя: {name_value}\nПочта: {email_value}\nID: {account_id}"
+            )
+
+            start_message(message)
+        else:
+            # Пароль неверный — предлагаем ввести еще раз
+            msg = bot.send_message(message.chat.id, "Неверный пароль! Попробуйте еще раз:")
+            
+            # Снова отправляем на проверку в эту же функцию
+            bot.register_next_step_handler(
+                msg, 
+                check_password, 
+                account_id, 
+                name_value, 
+                email_value, 
+                password_value
+            )
+
 product_list = [
     apple_fruit, banana_fruit, mango_fruit, ananas_fruit, 
     water_morshin, candies_roshen, pizza_4_cheeses, apple_juice_sadochok
 ]
 
 
-
 def save_to_sheet(basket, message, order_number, invoice_id):
-    basket_str = ", ".join(str(p.product_id) for p in basket)
-    sheet = client.open("SamoKassa").sheet1
 
+    basket_str = ", ".join(str(p.product_id) for p in basket)
     try:
         user_id = message.from_user.id
-        date_now = datetime.now().strftime("%d.%m.%Y %H:%M:%S")
 
-        sheet.append_row([order_number, basket_str, user_id, date_now, user_id_in_session, "Ожидает выдачи", invoice_id, total_price])
+        data = {
+            "order_number": order_number,
+            "products_list": basket_str,
+            "telegram_uid": user_id,
+            "uid": user_id_in_session,
+            "mono_invoice_id": invoice_id,
+            "total_price": total_price
+            }
+        
+        response = supabase.table("SamoKassaORDERS").insert(data).execute()
     
     except Exception as e:
         print(f"Ошибка при записи: {e}")
         bot.send_message(message.chat.id, "❌ Не удалось сохранить данные в таблицу.")
 
-# --- 1. ОБРАБОТЧИК КОМАНДЫ /START ---
 @bot.message_handler(commands=['start'])
 def start_message(message):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
@@ -283,20 +307,8 @@ def handle_text(message):
         start_message(message)
 
     elif message.text == "🛍️ Корзина":
-        if len(tg_basket) >= 1:
 
-            global total_price
-            total_price = 0
-            basket_text = "🛍️ **Список продуктов в корзине:**\n\n"
-
-            for i, prod in enumerate(tg_basket, 1):
-                basket_text += f"[{i}] {prod.product_name} - {prod.product_price} грн\n"
-                total_price += prod.product_price * 1.2
-
-            basket_text += f"\n💰 **Итого к оплате:** {total_price} грн"
-            bot.send_message(message.chat.id, basket_text, parse_mode="Markdown")
-        else:
-            bot.send_message(message.chat.id, "У вас нет товаров в корзине")         
+        display_basket(message)
 
     elif message.text == "🧹 Очистить корзину":
         tg_basket.clear()
@@ -308,6 +320,9 @@ def handle_text(message):
             return
             
         try:
+
+            display_basket(message)
+
             order_number = random.randint(1000, 9999)
 
             total_price_with_pdv = total_price

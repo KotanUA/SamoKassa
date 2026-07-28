@@ -4,9 +4,6 @@ from datetime import datetime
 import re
 import sys
 
-import gspread
-from oauth2client.service_account import ServiceAccountCredentials
-
 import emails
 import change_info
 import discount
@@ -136,35 +133,53 @@ def user_account_login(account_id):
             )
 
             print("Подтвердите вход в Telegram...")
-            main.send_2fa_request(user_telegram_uid_in_session, session_id)
+            main.send_2fa_request(user_telegram_uid_in_session, account_id, session_id)
 
             timeout = 30
             start_time = time.time()
             confirmed = False
 
+            # 2. Цикл ТОЛЬКО опрашивает базу
             while time.time() - start_time < timeout:
-                current_fa2_val = supabase.table("SamoKassaUSERS").select("2fa_status").eq("uid", account_id).execute()
-                if current_fa2_val.data == "Подтвержден":
-                    confirmed = True
-                    break
+                try:
+                    res = supabase.table("SamoKassaUSERS").select("2fa_status").eq("uid", account_id).single().execute()
+                    # Вытаскиваем конкретно поле 2fa_status из словаря .data
+                    if res.data and res.data.get("2fa_status") == "Подтвержден":
+                        confirmed = True
+                        break
+                    elif res.data and res.data.get("2fa_status") == "Отклонен":
+                        break
+                except Exception as e:
+                    print(f"Ошибка запроса к БД: {e}")
+
                 time.sleep(2)
 
-                if confirmed:
-                    print("2FA успешно подтвержден!")
-                    global active_2fa_in_session
+            if confirmed:
+                print("2FA успешно подтвержден!")
+                main.active_2fa_in_session = True
 
-                    main.active_2fa_in_session = True
-                else:
-                    print("❌ Время ожидания 2FA истекло или вход отклонен. Вход отменен.")
+                if change_info.subcribe_validation(account_id):
+                    main.user_subcribe_status_in_session = True
 
-                    response = (
-                        supabase.table("SamoKassaUSERS")
-                        .update({"session_status": "Неактивна"})
-                        .eq("uid", account_id)
-                        .execute()
-                    )
+                main.user_login_mail = user.get("user_email")
+                main.user_is_authorized = True
+                main.user_id_in_session = account_id
+                main.user_mail_in_session = user.get("user_email")
+                main.user_name_in_session = user.get("user_name")
+                main.user_password_in_session = user.get("user_password")
 
-                    return False
+                main.user_telegram_uid_in_session = user.get("telegram_uid")
+
+                discount.discount_card_validation(main.user_id_in_session)
+                return True
+
+            else:
+                print("Время ожидания 2FA истекло или вход отклонен. Вход отменен.")
+                
+                supabase.table("SamoKassaUSERS").update({
+                    "session_status": "Неактивна",
+                    "2fa_status": "Отключен" # Сбрасываем статус
+                }).eq("uid", account_id).execute()
 
         if change_info.subcribe_validation(account_id):
             main.user_subcribe_status_in_session = True

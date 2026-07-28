@@ -1,9 +1,6 @@
 import time
 import sys
 
-import gspread
-from oauth2client.service_account import ServiceAccountCredentials
-
 import mono_api
 
 import os
@@ -77,61 +74,52 @@ def user_password_change(account_id, new_password):
     input("\nНажмите Enter, чтобы перейти в меню...")
 
     main.user_info()
-
-          
-                        
+                    
             
 def activate_2fa(account_id, session_id):
-
-
     main = sys.modules['__main__']
 
+    user_telegram_uid = str(main.user_telegram_uid_in_session)
 
-    global active_2fa_in_session, user_telegram_uid_in_session
-    user_telegram_uid_in_session = main.user_telegram_uid_in_session
+    # 1. Проверяем, привязан ли Telegram
+    if user_telegram_uid in ["0", "", "None"]:
+        print("Сначала привяжите Telegram в настройках профиля!")
+        return main.user_info()
 
-    if not main.active_2fa_in_session:
-                    
-        if user_telegram_uid_in_session == "0":
-            print("Сначала привяжете телеграм.")
+    # 2. Переводим статус в Ожидает и отправляем запрос
+    supabase.table("SamoKassaUSERS").update({"2fa_status": "Ожидает"}).eq("uid", account_id).execute()
+    print("Подтвердите 2FA через Telegram...")
+    
+    main.send_2fa_request(user_telegram_uid, account_id, session_id)
+                                    
+    timeout = 30
+    start_time = time.time()
+    confirmed = False
 
-            main.user_info()
+    # 3. Цикл ожидания ответа из базы
+    while time.time() - start_time < timeout:
+        res = supabase.table("SamoKassaUSERS").select("2fa_status").eq("uid", account_id).execute()
+        
+        if res.data:
+            current_status = res.data[0].get("2fa_status")
+            if current_status == "Подтвержден":
+                confirmed = True
+                break
+            elif current_status == "Отклонен":
+                print("❌ Вход отклонен через Telegram.")
+                break
 
-        else:     
-            print("Подтвердите 2FA через телеграм.")
-            main.send_2fa_request(user_telegram_uid_in_session, session_id)
-                                            
-            timeout = 30
-            start_time = time.time()
-            fa2_value = ""
+        time.sleep(2)
 
-            while time.time() - start_time < timeout:
-                fa2_value = supabase.table("SamoKassaUSERS").select("2fa_status").eq("uid", account_id).execute()
+    # 4. Обрабатываем результат после выхода из цикла
+    if confirmed:
+        print("2FA успешно подтвержден!")
+        main.active_2fa_in_session = True
+    else:
+        print("Время ожидания истекло или запрос был отклонен.")
+        supabase.table("SamoKassaUSERS").update({"2fa_status": "Отключен"}).eq("uid", account_id).execute()
 
-                time.sleep(2)
-
-                if fa2_value.data == "Подтвержден":
-                        print("2FA успешно подтвержден.")
-
-                        response = (
-                            supabase.table("SamoKassaUSERS")
-                            .update({"2fa_status": "Подтвержден"})
-                            .eq("uid", account_id)
-                            .execute()
-                            )
-                                
-                        main.active_2fa_in_session = True
-
-                        main.user_info()
-                else:
-                    print("2FA не подтвержден.")
-                    main.user_info()
-
-
-            else:
-                print("2FA уже активен.")   
-
-                main.user_info() 
+    return main.user_info()
 
 def de_activate_2fa(account_id):
 

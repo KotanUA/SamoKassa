@@ -1,16 +1,14 @@
-import gspread
-from oauth2client.service_account import ServiceAccountCredentials
-import sys
+from supabase import create_client, Client
 
-scopes = [
-    "https://spreadsheets.google.com/feeds",
-    "https://www.googleapis.com/auth/spreadsheets",
-    "https://www.googleapis.com/auth/drive.file",
-    "https://www.googleapis.com/auth/drive"
-]
+import os
+from dotenv import load_dotenv
 
-creds = ServiceAccountCredentials.from_json_keyfile_name("credentials.json", scopes)
-client = gspread.authorize(creds)
+load_dotenv()
+
+SUPABASE_URL = os.getenv("SUPERBASE_URL")
+SUPABASE_KEY = os.getenv("SUPERBASE_API")
+
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 class event:
     def __init__(self, event_name, event_id, event_discount, event_status, event_req, screen_discount):
@@ -22,75 +20,35 @@ class event:
         self.screen_discount = screen_discount
 
 sale_15 = event(event_name="Безумная распродажа", event_id=0, event_discount=0.85, screen_discount = 30, event_status=False, event_req=300)
-sale_10 = event(event_name="Безумные выходные", event_id=1, event_discount=0.9, screen_discount = 10, event_status=False, event_req="sun")
-fire_bonus = event(event_name="Горячие бонусы", event_id=2, event_discount=1.15, screen_discount = 15, event_status=False, event_req=250)
+fire_bonus = event(event_name="Горячие бонусы", event_id=1, event_discount=1.15, screen_discount = 15, event_status=False, event_req=250)
 
-events_list = [sale_15, sale_10, fire_bonus]
+events_list = [sale_15, fire_bonus]
 
 def event_action(event_id, action):
-    sheet = client.open("SamoKassaEVENTS").sheet1
-    all_rows = sheet.get_all_values()
 
-    main = sys.modules['__main__']
-
-    # Приводим к строке и убираем пробелы, чтобы сравнение было точным
-    search_value = str(event_id).strip()
+    response = (
+        supabase.table("SamoKassaEVENTS")
+        .select("*")
+        .eq("event_id", int(event_id))
+        .execute()
+    )
     
-    event_found = False # Флаг: нашли ли мы заказ вообще?
+    events = response.data
 
-    # Перебираем строки
-    for row_index, row in enumerate(all_rows, start=1):
-        
-        # Перебираем ячейки
-        for col_index, cell_value in enumerate(row):
-            
-            if cell_value.strip() == search_value:
-                event_found = True # Отмечаем, что заказ аккаунт найден
-                
-                # Проверяем колонку справа
-                if col_index + 1 < len(row):
-                    discount_value = row[col_index + 1].strip()
+    if events:
+        event_now = events[0]
 
-                    if col_index + 3 < len(row):
-                        status_value = row[col_index + 3].strip()    
+    if not events:
+        print(f"Ивент с ID {event_id} не найден.")
+        return False        
 
-                        if discount_value and status_value: 
-                            try:
-                                
-                                if action == "activate":
-                                    global active_event
+    if action == "check":
 
-                                    sheet.update_cell(row_index, 4, "Активен")
+        if event_now.get("event_status") == "Активен":
+            return True
 
-                                    main.active_event = int(search_value)
+        elif event_now.get("event_status") == "Неактивен":
+            return False
 
-                                if action == "deactivate":
-
-                                    sheet.update_cell(row_index, 4, "Неактивен")
-
-                                    main.active_event = 999
-
-                                if action == "check":
-
-                                    if status_value == "Активен":
-                                        event_status = True
-
-                                    elif status_value == "Неактивен":
-                                        event_status = False
-
-                                    else:
-                                        event_status = False        
-
-                            except ValueError:
-                                print(f"❌ Ошибка: Не удалось распарсить ячейку. Содержимое: '{discount_value}'")
-                    else:
-                        print("❌ Ошибка: Соседняя ячейка справа пустая!")
-                        
-                        # Так как аккаунт найден, прерываем внутренний цикл
-                    break 
-            
-            # Если во внутреннем цикле флаг сработал, выходим и из внешнего цикла тоже
-        if event_found:
-            break
-
-    return event_status
+        else:
+            return False       

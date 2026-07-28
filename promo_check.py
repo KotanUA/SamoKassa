@@ -1,47 +1,48 @@
-import gspread
-from oauth2client.service_account import ServiceAccountCredentials
+import os
+from dotenv import load_dotenv
 
-scopes = [
-    "https://spreadsheets.google.com/feeds",
-    "https://www.googleapis.com/auth/spreadsheets",
-    "https://www.googleapis.com/auth/drive.file",
-    "https://www.googleapis.com/auth/drive"
-]
+from supabase import create_client, Client
 
-creds = ServiceAccountCredentials.from_json_keyfile_name("credentials.json", scopes)
-client = gspread.authorize(creds)
+load_dotenv()
+
+SUPABASE_URL = os.getenv("SUPERBASE_URL")
+SUPABASE_KEY = os.getenv("SUPERBASE_API")
+
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 def promo_check(promo):
-    sheet = client.open("SamoKassaPROMO").sheet1
-    search_value = str(promo).strip()
+    response = (
+        supabase.table("SamoKassaPROMO")
+        .select("*")
+        .eq("promo_code", promo)
+        .execute()
+    )
+    
+    promo_codes = response.data
 
-    try:
-        cell = sheet.find(search_value, in_column=1)
+    if promo_codes:
+        now_promo = promo_codes[0]
 
-    except gspread.exceptions.CellNotFound:
-
-        print(f"Промо-код {promo} не найден в базе!")
-        return False
-
-    row_index = cell.row
-    row = sheet.row_values(row_index)
-
-    promo_id_used_value = row[3].strip() if len(row) > 0 else ""
-    discount_value = row[1].strip() if len(row) > 0 else ""
-
-    if promo_id_used_value == "Нет":
+    if now_promo.get("promo_is_used") == "Нет":
         print(f"Промо-код {promo} найден в базе и не использован!")
 
-        sheet.update_cell(row_index, 4, "Да")
+        response = (
+            supabase.table("SamoKassaPROMO")
+            .update({"promo_is_used": "Да"})
+            .eq("promo_code", promo)
+            .execute()
+        )
 
-        return True, discount_value
+        discount = now_promo.get("promo_discount")
 
-    elif promo_id_used_value == "Да":
+        return True, discount
+
+    elif now_promo.get("promo_is_used") == "Да":
         print(f"Промо-код {promo} найден в базе, но уже использован!")
 
-        return False, discount_value
+        return False, discount
 
     else:
         print(f"Произошла ошибка валидации промо-кода {promo}! Повторите попытку.")   
 
-        return False, discount_value
+        return False, discount

@@ -63,8 +63,6 @@ def user_discount_create(account_id):
     
     discount_card_create_info = response.data
 
-    
-
     if discount_card_create_info:
 
         user_discount_card = discount_card_create_info[0]
@@ -99,40 +97,42 @@ def user_discount_create(account_id):
 
 
 def discountcard_bonus_action(action, account_id, bonus_value):
-    sheet = client.open("SamoKassaDISCOUNTS").sheet1
-    all_rows = sheet.get_all_values()
 
     main = sys.modules['__main__']
 
-    search_value = str(account_id).strip()
-    account_found = False
+    if action == "add":
 
-    for row_index, row in enumerate(all_rows, start=1):
-        if row and row[1].strip() == search_value:
-            account_found = True
+        response = (
+            supabase.table("SamoKassaDISCOUNTS")
+            .update({"bonus_value": bonus_value})
+            .eq("uid", account_id)
+            .execute()
+            )
 
-            if action == "add":
-                sheet.update_cell(row_index, 4, bonus_value)
-                print(f"{bonus_value} успешно начислено пользователю {account_id}!")
+        print(f"{bonus_value} успешно начислено пользователю {account_id}!")
 
-                if main.user_telegram_uid_in_session != "0":
+        if main.user_telegram_uid_in_session != "0":
 
-                    if main.user_subcribe_status_in_session:
-                        telegram.send_push_notification(main.user_telegram_uid_in_session, f"Здравствуйте, {main.user_name_in_session}.\nВам было начислено {main.bonus_sum * 1.2:.0f} (+20% по подписке) бонусов за покупку.")
+            if main.user_subcribe_status_in_session:
+                telegram.send_push_notification(main.user_telegram_uid_in_session, f"Здравствуйте, {main.user_name_in_session}.\nВам было начислено {main.bonus_sum * 1.2:.0f} (+20% по подписке) бонусов за покупку.")
 
-                    else:
-                        telegram.send_push_notification(main.user_telegram_uid_in_session, f"Здравствуйте, {main.user_name_in_session}.\nВам было начислено {main.bonus_sum :.0f} бонусов за покупку.")
-            elif action == "remove":
-                sheet.update_cell(row_index, 4, bonus_value)
-                print(f"{user_bonus_in_session} успешно списано пользователю {account_id}!") 
-
-                if main.user_telegram_uid_in_session != "0" and user_bonus_in_session != "0":
-                    telegram.send_push_notification(main.user_telegram_uid_in_session, f"Здравствуйте, {main.user_name_in_session}.\nУ Вас было списано {main.discount_card_discount:.0f} бонусов.")
- 
             else:
-                print("Неизвестное действие!")
+                telegram.send_push_notification(main.user_telegram_uid_in_session, f"Здравствуйте, {main.user_name_in_session}.\nВам было начислено {main.bonus_sum :.0f} бонусов за покупку.")
 
-            break    
+    elif action == "remove":
 
-    if not account_found:
-        print(f"Скидочная карта не найдена у пользователя {account_id}")
+        response = (
+            supabase.table("SamoKassaDISCOUNTS")
+            .update({"bonus_value": bonus_value})
+            .eq("uid", account_id)
+            .execute()
+            )
+        
+        print(f"{user_bonus_in_session} успешно списано пользователю {account_id}!") 
+
+        if main.user_telegram_uid_in_session != "0" and user_bonus_in_session != "0":
+            telegram.send_push_notification(main.user_telegram_uid_in_session, f"Здравствуйте, {main.user_name_in_session}.\nУ Вас было списано {main.discount_card_discount:.0f} бонусов.")
+ 
+        else:
+            print("Неизвестное действие!")
+  

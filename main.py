@@ -1,7 +1,5 @@
 import random
 from datetime import datetime
-import gspread
-from oauth2client.service_account import ServiceAccountCredentials
 import string
 import requests
 import atexit
@@ -117,95 +115,52 @@ def generate_random_code(length=7):
     # Случайным образом выбираем 7 символов и объединяем в одну строку
     return ''.join(random.choices(chars, k=length))
 
-def online_order_check(order_number):
-    sheet = client.open("SamoKassa").sheet1
-    all_rows = sheet.get_all_values()
+def online_order_check(order_number, user_id_in_session):
+    response = (
+        supabase.table("SamoKassaORDERS")
+        .select("*")
+        .eq("order_number", str(order_number).strip())
+        .execute()
+    )
 
-    # Приводим к строке и убираем пробелы, чтобы сравнение было точным
-    search_value = str(order_number).strip()
+    if not response.data:
+        print(f"Заказ {order_number} не найден в базе данных.")
+        return [], False
+
+    order = response.data[0]
     
-    found_product_ids = [] 
-    order_found = False
+    if order.get("uid") != int(user_id_in_session) or order.get("order_status") == "Выдан":
+        print("Вы не являетесь владельцем заказа либо он уже выдан.")
+        return [], False
 
-    # Перебираем строки
-    for row_index, row in enumerate(all_rows, start=1):
+    try:
+        payment_success = mono_api.finalize_hold(
+            invoice_id=str(order.get("mono_invoice_id")), 
+            amount_uah=int(order.get("total_price"))
+        )
+    except (ValueError, TypeError) as e:
+        print(f"Ошибка данных для финализации оплаты: {e}")
+        return [], False
+
+    if not payment_success:
+        print("Неизвестная ошибка, связанная с финализацией оплаты через Monobank!")
+        return [], False
+
+    product_ids = order.get("product_ids", [])
+    if isinstance(product_ids, str):
+        product_ids = [int(x.strip()) for x in product_ids.split(",") if x.strip().isdigit()]
+
+    for pid in product_ids:
+        if isinstance(product_list, dict) and pid in order.get("products_list"):
+            item = order.get("products_list")[pid]
+            print(f"ID: {pid} | Название: {item.product_name} | Цена: {item.product_price}")
         
-        # Перебираем ячейки
-        for col_index, cell_value in enumerate(row):
-            
-            if cell_value.strip() == search_value:
-                print(f"\n✅ Заказ №{order_number} найден в строке {row_index}!")
-                order_found = True # Отмечаем, что заказ успешно найден
-                
-                # Проверяем колонку справа
-                if col_index + 1 < len(row):
-                    next_value = row[col_index + 1].strip()
+        add_to_basket(pid, 1)
 
-                if col_index + 1 < len(row):
-                    user_id_value = row[col_index + 4].strip()
+    supabase.table("SamoKassaORDERS").update({"order_status": "Выдан"}).eq("order_number", order.get("order_number")).execute()
 
-                if col_index + 1 < len(row):
-                    global status_value
-                    status_value = row[col_index + 5].strip()
-
-                if col_index + 6 < len(row):
-                    global invoice_value
-                    invoice_value = row[col_index + 6].strip()  
-
-                if col_index + 7 < len(row):
-                    global order_sum_value
-                    order_sum_value = row[col_index + 7].strip()                  
-
-                    if next_value and user_id_value and status_value: 
-                        try:
-                            if mono_api.finalize_hold(invoice_id=str(invoice_value), amount_uah=int(order_sum_value)):
-                                if user_id_in_session == user_id_value and status_value != status[1]: 
-                                    string_ids = next_value.split(',')
-                                    product_ids = [int(x.strip()) for x in string_ids if x.strip().isdigit()]
-                                    
-                                    # Вывод инфо
-                                    for product_id in product_ids:
-                                        if (isinstance(product_list, dict) and product_id in product_list) or \
-                                        (isinstance(product_list, list) and 0 <= product_id < len(product_list)):
-                                            print(f"Товар: {product_list[product_id].product_name}, цена: {product_list[product_id].product_price} (ID: {product_id})")
-
-                                    # Добавление в корзину
-                                    for pid in product_ids:
-                                        add_to_basket(pid, 1)
-
-                                    global user_is_owner_of_order    
-                                    user_is_owner_of_order = True
-
-                                    sheet.update_cell(row_index, 6, status[1])
-
-                                    global order_is_get   
-                                    order_is_get = True
-
-                                    found_product_ids.extend(product_ids)
-
-                                else:
-                                    print("Неизвестная ошибка связаная с финализацией оплаты через MonoBank API!")    
-                            else:
-                                print("Вы не являееться владельцем заказа либо он уже выдан.")
-                                break
-
-                        except ValueError:
-                            print(f"❌ Ошибка: Не удалось распарсить ячейку. Содержимое: '{next_value}'")
-                else:
-                    print("❌ Ошибка: Соседняя ячейка справа пустая!")
-                
-                # Так как заказ найден, прерываем внутренний цикл
-                break 
-        
-        # Если во внутреннем цикле флаг сработал, выходим и из внешнего цикла тоже
-        if order_found:
-            break
-
-    if not order_found:
-        print(f"Заказ {order_number} не найден во всей базе данных.")
-
-
-    return found_product_ids, order_found
+    print(f"Заказ №{order_number} успешно выдан!")
+    return product_ids, True
 
 def user_name_check(user_name):
     response = (
@@ -257,24 +212,25 @@ def user_telegram_try_link(account_id, telegram_uid):
         return False       
 
 
-def send_2fa_request(telegram_uid: int, session_id: str):
+def send_2fa_request(telegram_uid: int, account_id: int, session_id: str):
     BOT_TOKEN = os.getenv("BOT_TOKEN") 
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
     
     payload = {
         "chat_id": telegram_uid,
-        "text": "*Попытка входа в Ваш аккаунт!*\nВы запрашивали доступ к SamoKassa?",
+        "text": f"*Попытка входа в Ваш аккаунт!*\nСессия: `{session_id}`\nВы запрашивали доступ к SamoKassa?",
         "parse_mode": "Markdown",
         "reply_markup": {
             "inline_keyboard": [
                 [
                     {
                         "text": "✅ Подтвердить", 
-                        "callback_data": f"2fa_approve_{session_id}"
+                        # Передаем и account_id, и session_id
+                        "callback_data": f"2fa_approve_{account_id}_{session_id}"
                     },
                     {
                         "text": "❌ Это не я!", 
-                        "callback_data": f"2fa_deny_{session_id}"
+                        "callback_data": f"2fa_deny_{account_id}_{session_id}"
                     }
                 ]
             ]
@@ -292,7 +248,9 @@ def user_telegram_link(telegram_id):
 
     while True:
         if tg_code_input == tg_code:
-            user_telegram_try_link(user_id_in_session, telegram_id)
+            if user_telegram_try_link(user_id_in_session, telegram_id):
+                print("Telegram успешно привязан!")
+                break
 
         else:
             print("Неверный код!") 
@@ -302,7 +260,7 @@ def check_register(check_number, account_id, basket_products, total_sum, payment
 
     try:
 
-        now = datetime.now()
+        now = datetime.now().isoformat()
         basket_string = ", ".join(p.product_name for p in basket_products)
 
         data = {
@@ -533,7 +491,7 @@ def total_check(total_sum):
 
     now = datetime.now()
 
-    user_buys = float(user_bonus_in_session.replace(',', '.'))
+    user_buys = float(user_bonus_in_session)
     global discount_card_discount
     discount_card_discount = min(float(user_bonus_in_session), total_sum)
 
@@ -595,7 +553,7 @@ def total_check(total_sum):
             promo_status = False
 
         else:
-            pass        
+            promo_status = False       
 
         content = Text()
         
@@ -641,17 +599,20 @@ def total_check(total_sum):
             if user_subcribe_status_in_session:
 
                 if active_event in [2] and basket_sum >= events.events_list[active_event].event_req:
-                    content.append(f"Начислено бонусов (+{events.events_list[active_event].screen_discount + 20}%): {int(bonus_sum_for_check * 2.35)}\n", style="bold yellow")
-                subcribe_discount = random.randint(5, 15)
-                
+                    content.append(f"Начислено бонусов (+{events.events_list[active_event].screen_discount + 20}%): {int(bonus_sum_for_check * 2.35):.0f}\n", style="bold yellow")
+
+                else:
+                    content.append(f"Начислено бонусов (+20% по подписке): {int(bonus_sum_for_check) * 1.2:.0f}\n", style="bold yellow")
+
+                subcribe_discount = random.randint(5, 15)    
                 content.append(f"Скидка по подписке: {subcribe_discount:.0f}%\n", style="bold yellow")
                 total_sum = medium_sum * (1 - subcribe_discount / 100) - total_bonus_for_check
 
-            if active_event in [2] and basket_sum >= events.events_list[active_event].event_req and not user_subcribe_status_in_session:
-                content.append(f"Начислено бонусов (+{events.events_list[active_event].screen_discount}%): {int(bonus_sum_for_check * events.events_list[active_event].event_discount)}\n", style="bold yellow")
+            elif active_event in [2] and basket_sum >= events.events_list[active_event].event_req and not user_subcribe_status_in_session:
+                content.append(f"Начислено бонусов (+{events.events_list[active_event].screen_discount}%): {int(bonus_sum_for_check * events.events_list[active_event].event_discount):.0f}\n", style="bold yellow")
 
             else:
-                content.append(f"Начислено бонусов: {int(bonus_sum_for_check)}\n", style="bold yellow")    
+                content.append(f"Начислено бонусов: {int(bonus_sum_for_check):.0f}\n", style="bold yellow")    
             
                 total_sum = medium_sum - total_bonus_for_check
 
@@ -722,7 +683,7 @@ def total_check(total_sum):
 def menu():
     global user_is_authorized
 
-    i = 0
+    i = 1
     while i < len(events.events_list):
         if events.event_action(i, "check"):
 
@@ -793,7 +754,7 @@ def menu():
             right_info.append("Условие акции: покупка больше чем на ", style="bold")
             right_info.append(f"{events.events_list[active_event].event_req} грн\n", style="bold green")
 
-            if events.events_list[active_event].event_discount > 0.9:
+            if events.events_list[active_event].event_discount >= 0.9:
                 right_info.append("Дополнительные бонусы: ", style="bold")
                 right_info.append(f"{events.events_list[active_event].screen_discount}%\n", style="bold yellow")
 
@@ -820,7 +781,7 @@ def menu():
             right_info.append("Бонусная карта: ", style="bold")
             right_info.append(f"{user_discount_card_in_session}\n", style="bold green")
             right_info.append("Количество бонусов: ", style="bold")
-            right_info.append(f"{user_bonus_in_session}\n", style="bold blue")
+            right_info.append(f"{user_bonus_in_session:.0f}\n", style="bold blue")
             right_info.append("Количество покупок: ", style="bold")
             right_info.append(f"{all_user_buys_for_menu}\n", style="bold blue") 
 
@@ -833,7 +794,6 @@ def menu():
 
         grid.add_row(left_menu, right_info)
 
-        # 4. Выводим всё в одной Панели
         console.print(Panel(grid, title="SamoKassa 0.1 MENU"))
 
         action_user_choice = Prompt.ask("[bold]Выберете действие [/bold]", choices=["1", "2", "3", "4", "5"])
@@ -882,19 +842,15 @@ def menu():
         if action_user_choice == "2":
             order_number = Prompt.ask("[bold]Введите [bold blue]номер заказа [/bold blue] [/bold]")
 
-            # 1. Распаковываем кортеж в ДВЕ переменные
-            current_order_ids, order_found = online_order_check(order_number)   
+            order_found = online_order_check(order_number, user_id_in_session)   
 
-            # 2. Проверяем флаг: если заказ НЕ найден, сразу останавливаем процесс
             if not order_found:
                 print("Действие отменено, так как заказ не был найден.")
                 
-            # 3. А если найден — спокойно работаем с корзиной и оплатой
-            elif user_is_owner_of_order:
-                basket_list()  
-                total_check(total_sum=product_sum)
+            elif order_found:
+                menu()
 
-            elif not user_is_owner_of_order or order_is_get:
+            else:
                 menu()
 
         if action_user_choice == "3":
