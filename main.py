@@ -13,7 +13,7 @@ import discount
 import events
 import mono_api
 import telegram
-#import test
+import code_scan
 import promo_check
 import all_users_buys
 
@@ -733,6 +733,7 @@ def menu():
         left_menu = Text()
 
         left_menu.append(f"{user_name_in_session}, рады видеть Вас!\n", style="bold cyan")
+
 
         left_menu.append("─" * 36 + "\n", style="dim")
 
