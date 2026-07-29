@@ -37,6 +37,8 @@ load_dotenv()
 
 console = Console()
 
+t0 = time.perf_counter()
+
 user_is_authorized = False
 user_id_in_session = 0000
 user_mail_in_session = "testovich@gmail.com"
@@ -681,6 +683,7 @@ def total_check(total_sum):
     menu()  
 
 def menu():
+
     global user_is_authorized
 
     i = 1
@@ -731,13 +734,13 @@ def menu():
 
         left_menu.append(f"{user_name_in_session}, рады видеть Вас!\n", style="bold cyan")
 
-        left_menu.append("─" * 36 + "\n", style="dim\n")
+        left_menu.append("─" * 36 + "\n", style="dim")
 
         left_menu.append("[1] Перейти к покупке товаров\n", style="bold")
         left_menu.append("[2] Пробить онлайн заказ\n", style="bold")
         left_menu.append("[3] Информация про аккаунт\n", style="bold")
 
-        left_menu.append("─" * 36 + "\n", style="dim\n")
+        left_menu.append("─" * 36 + "\n", style="dim")
 
         left_menu.append("[4] Сменить аккаунт\n", style="yellow bold")
         left_menu.append("[5] Выйти из программы\n", style="red bold")
@@ -745,7 +748,7 @@ def menu():
         right_info = Text()
 
         if active_event != 999:
-            
+
             right_info.append("Акция дня:\n", style="bold cyan")
             right_info.append("─" * 10 + "\n", style="dim")
 
@@ -765,7 +768,6 @@ def menu():
         else:
 
             quote = randome_quote_for_menu()
-            all_user_buys_for_menu = all_users_buys.check_all_buys(user_id_in_session)
 
             right_info.append("Ваш профиль: \n", style="bold cyan")
             right_info.append("─" * 10 + "\n", style="dim")
@@ -782,8 +784,6 @@ def menu():
             right_info.append(f"{user_discount_card_in_session}\n", style="bold green")
             right_info.append("Количество бонусов: ", style="bold")
             right_info.append(f"{user_bonus_in_session:.0f}\n", style="bold blue")
-            right_info.append("Количество покупок: ", style="bold")
-            right_info.append(f"{all_user_buys_for_menu}\n", style="bold blue") 
 
             right_info.append("─" * 20 + "\n", style="dim") 
             right_info.append(f"{quote}\n", style="bold green")
