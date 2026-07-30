@@ -1,11 +1,15 @@
 import smtplib
 import json
 from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from email.mime.image import MIMEImage
 import random
 from datetime import datetime
 
 import os
 from dotenv import load_dotenv
+
+import barcode_generator
 
 load_dotenv()
 
@@ -89,32 +93,40 @@ def welcome_mail(target_mail, user_id, user_name, user_password):
     smtp_port = 587
     sender_email = os.getenv("SENDER_EMAIL")
     password = os.getenv("APP_PASSWORD")
-
     receiver_email = target_mail
 
-    text = f"""Здравствуйте, {user_name}. Благодорим Вас за регестрацию в SamoKassa, это сделает пользывание максимально удобным.
-    ID вашего аккаунт: {user_id}
-    Ваш пароль: {user_password}
-    Если у Вас появяться вопросы Вы всегда можете обратиться к нам, ответ на данное письмо.
-    Надеемся Вам понравиться наша SamoKassa!"""  
-
-
-    msg = MIMEText(text, "plain", "utf-8")
-    msg["Subject"] = f"Приветственное письмо SamoKassa"
+    # 1. Создаем мультипарт-контейнер
+    msg = MIMEMultipart()
+    msg["Subject"] = "Приветственное письмо SamoKassa"
     msg["From"] = sender_email
     msg["To"] = receiver_email
 
-    # Подключаемся к серверу и отправляем
+    text = f"""Здравствуйте, {user_name}. Благодарим Вас за регистрацию в SamoKassa..."""  
+    msg.attach(MIMEText(text, "plain", "utf-8"))
+
+    # 2. Генерируем штрихкод и получаем путь к файлу
+    barcode_file = barcode_generator.barcode_gen(user_id)
+
+    # 3. Читаем файл с диска и добавляем в письмо
+    with open(barcode_file, 'rb') as f:
+        img_attachment = MIMEImage(f.read())
+        img_attachment.add_header('Content-Disposition', 'attachment', filename=barcode_file)
+        msg.attach(img_attachment)
+
+    # 4. Отправка
     try:
         server = smtplib.SMTP(smtp_server, smtp_port)
-        server.starttls()  # Включаем шифрование
+        server.starttls()  
         server.login(sender_email, password)
         server.sendmail(sender_email, receiver_email, msg.as_string())
         server.quit()
-        print("Код успешно отправлен!")
+        print("Письмо успешно отправлено!")
+        
+        # (Опционально) Удаляем файл с диска после отправки, чтобы не копился мусор
+        # os.remove(barcode_file)
 
     except Exception as error:
-        print(f"Ошибка: {error}")        
+        print(f"Ошибка: {error}")
 
 
 def send_mail(target_mail, sum_wo_pdv, sum_with_disc, discount, total_sum, basket, user_card, user_bank_code, mono_code, check_number):

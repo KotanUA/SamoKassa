@@ -2,11 +2,13 @@ import telebot
 from telebot import types
 from datetime import datetime
 import random
+import string
 
 import os
 from dotenv import load_dotenv
 
 import mono_api
+import barcode_generator
 
 from supabase import create_client, Client
 
@@ -210,13 +212,14 @@ def start_message(message):
     markup = types.ReplyKeyboardMarkup(resize_keyboard=True)
 
     buy_btn = types.KeyboardButton("🛒 Оформить заказ")
+    barcode_btn = types.KeyboardButton("💈Штрихкод для авторизации")
     basket_btn = types.KeyboardButton("🛍️ Корзина")
     fruit_btn = types.KeyboardButton("🍉 Фрукты")
     potable_btn = types.KeyboardButton("⛲ Напитки")
     smachno_btn = types.KeyboardButton("🍕 Пиццы и конфеты")
     clear_btn = types.KeyboardButton("🧹 Очистить корзину")
 
-    markup.add(fruit_btn, potable_btn, smachno_btn, buy_btn, basket_btn, clear_btn)
+    markup.add(fruit_btn, potable_btn, smachno_btn, buy_btn, barcode_btn, basket_btn, clear_btn)
 
     if user_is_authorized:
         bot.send_message(
@@ -302,6 +305,31 @@ def handle_text(message):
 
         markup.add(roshen_candy_btn, pizza_4cheeses_btn, menu_btn)
         bot.send_message(message.chat.id, "Меню выбора пицц и конфет", reply_markup=markup)
+
+    elif message.text == "💈Штрихкод для авторизации":
+        chars = string.digits
+    
+        user_barcode_password = ''.join(random.choices(chars, k=15))
+        barcode_password_to_send = barcode_generator.barcode_gen(user_barcode_password)
+
+        try:
+            with open(barcode_password_to_send, 'rb') as photo_file:
+                bot.send_photo(
+                    chat_id=message.chat.id, 
+                    photo=photo_file, 
+                    caption="Ваш штрихкод для авторизации в SamoKassa"
+                )
+
+                response = (
+                    supabase.table("SamoKassaUSERS")
+                    .update({"user_barcode_password": user_barcode_password})
+                    .eq("uid", user_id_in_session)
+                    .execute()
+                )
+
+                os.remove(barcode_password_to_send)
+        except FileNotFoundError:
+            bot.reply_to(message, "Ошибка: Файл с штрихкодом не найден!")
 
     elif message.text == "📒 Меню":
         start_message(message)

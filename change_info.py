@@ -194,17 +194,18 @@ def subcribe_validation(account_id):
         supabase.table("SamoKassaPREMIUM")
         .select("sub_id")
         .eq("uid", account_id)
-        .single()
         .execute()
     )
     
     users = response.data
 
     if users:
-        sub_id = users["sub_id"]
-    else:
+        user = users[0]
+
+        sub_id = user.get("sub_id")
+    elif not users:
         print("Пользователь не найден в базе PREMIUM.")
-        return None    
+        return False    
 
     if mono_api.subcribe_mono_validation(sub_id):
             return True

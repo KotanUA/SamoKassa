@@ -716,13 +716,24 @@ def menu():
                     continue  # Повторяем шаг без рекурсии
 
             elif login_choice:
-                user_input_id = Prompt.ask("[bold]Введите [bold blue]ID[/bold blue] аккаунта для авторизации [/bold]")
 
-                if authorization.user_account_login(user_input_id):
-                    pass
-                else:
-                    print(f"Аккаунт {user_input_id} не найден в базе!")
-                    continue  # Пробуем снова
+                autorize_type_choice = Prompt.ask("Выберите тип авторизации", choices=["пароль", "сканер"]).lower()
+
+                if autorize_type_choice == "пароль":
+
+                    user_input_id = Prompt.ask("[bold]Введите [bold blue]ID[/bold blue] аккаунта для авторизации [/bold]")
+                    if authorization.user_account_login(user_input_id, 1):
+                        pass
+                    else:
+                        print(f"Аккаунт {user_input_id} не найден в базе!")
+                        continue  # Пробуем снова
+
+                elif autorize_type_choice == "сканер":
+                    if authorization.user_account_login(0, 2):
+                        pass
+                    else:
+                        print(f"Аккаунт не найден в базе!")
+                        continue  # Пробуем снова 
 
             else:
                 print("Неверный выбор!")
@@ -784,7 +795,7 @@ def menu():
             right_info.append("Бонусная карта: ", style="bold")
             right_info.append(f"{user_discount_card_in_session}\n", style="bold green")
             right_info.append("Количество бонусов: ", style="bold")
-            right_info.append(f"{user_bonus_in_session:.0f}\n", style="bold blue")
+            right_info.append(f"{int(user_bonus_in_session):.0f}\n", style="bold blue")
 
             right_info.append("─" * 20 + "\n", style="dim") 
             right_info.append(f"{quote}\n", style="bold green")

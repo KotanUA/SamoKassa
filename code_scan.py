@@ -5,7 +5,7 @@ os.environ["QT_LOGGING_RULES"] = "*=false"
 
 
 def scan():
-    cap = cv2.VideoCapture(0)
+    cap = cv2.VideoCapture("/dev/video2", cv2.CAP_V4L2)
     cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 0.25)
     cap.set(cv2.CAP_PROP_EXPOSURE, -6)
 
@@ -46,8 +46,7 @@ def scan():
             return data                    
 
         # Показываем контрастный кадр, чтобы увидеть отличие
-        cv2.imshow("Original (With overlay)", frame)
-        cv2.imshow("Enhanced for Screen Scan", enhanced)
+        cv2.imshow("SamoKassa SCANER", enhanced)
 
         if cv2.waitKey(1) & 0xFF == ord('q'):
             break

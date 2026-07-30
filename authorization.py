@@ -7,6 +7,7 @@ import sys
 import emails
 import change_info
 import discount
+import code_scan
 
 from rich.console import Console
 from rich.panel import Panel
@@ -65,31 +66,64 @@ def user_account_create(name, email, password):
     except Exception as e:
         print(f"Ошибка при записи: {e}")
 
-def user_account_login(account_id):
+def user_account_login(account_id, user_choice):
 
     main = sys.modules['__main__']
 
-    user_password_input = int(Prompt.ask("[bold]Введите [bold yellow]пароль[/bold yellow] от аккаунта ([bold red]0 если забыли[/bold red]) [/bold]"))
+    autorize_type_choice = str(user_choice)
 
-    response = (
-        supabase.table("SamoKassaUSERS")
-        .select("*")
-        .eq("uid", account_id)
-        .eq("user_password", user_password_input)
-        .execute()
-    )
-    
-    users = response.data
+    if autorize_type_choice == "1":
 
-    if users:
-        print("Успешный вход!")
-        user = users[0]
+        user_password_input = int(Prompt.ask("[bold]Введите [bold yellow]пароль[/bold yellow] от аккаунта ([bold red]0 если забыли[/bold red]) [/bold]"))
 
-        global session_id
-        session_id = main.generate_random_code(5)
+        response = (
+            supabase.table("SamoKassaUSERS")
+            .select("*")
+            .eq("uid", account_id)
+            .eq("user_password", user_password_input)
+            .execute()
+        )
+        
+        users = response.data
+
+        if users:
+            print("Успешный вход!")
+            user = users[0]
+
+            global session_id
+            session_id = main.generate_random_code(5)
+ 
+        else:
+            print("Неверный ID или пароль.")
+            return None
+
+    elif autorize_type_choice == "2":
+
+        code_scan_id = code_scan.scan()
+
+        response = (
+            supabase.table("SamoKassaUSERS")
+            .select("*")
+            .eq("user_barcode_password", code_scan_id)
+            .execute()
+        )
+        
+        users = response.data
+
+        if users:
+            print("Успешный вход!")
+            user = users[0]
+
+            account_id = user.get("uid")
+            user_password_input = user.get("user_password")
+            session_id = main.generate_random_code(5)
+        else:
+            print("Неверный штрихкод!")
+            return None        
+
     else:
-        print("Неверный ID или пароль.")
-        return None
+        print("Неверный выбор!")
+        return
 
     if user_password_input == 0:
         global password_need_to_reset
@@ -184,6 +218,8 @@ def user_account_login(account_id):
         if change_info.subcribe_validation(account_id):
             main.user_subcribe_status_in_session = True
 
+        else:
+            main.user_subcribe_status_in_session = False
         main.user_login_mail = user.get("user_email")
         main.user_is_authorized = True
         main.user_id_in_session = account_id
