@@ -13,9 +13,8 @@ import discount
 import events
 import mono_api
 import telegram
-import code_scan
 import promo_check
-import all_users_buys
+import code_scan
 
 import os
 from dotenv import load_dotenv
@@ -813,35 +812,57 @@ def menu():
         if action_user_choice == "1":
             product_choice()
 
-            # Внутренний цикл добавления товаров
-            while True:
-                user_input = Prompt.ask("[bold]Введите [bold blue]номер товаров[/bold blue] и [bold yellow]жилаемо кол-во[/bold yellow] через запятую ([bold red]Для выхода - 'выход'[/bold red]) [/bold]").strip().lower()
+            product_add_type = Prompt.ask("[bold]Выберете способ добавления товара [/bold]", choices=["сканер", "код"])
 
-                if user_input == "выход":
-                    break 
+            if product_add_type == "код":
 
-                elif user_input != "":    
-                    try:
-                        product_id, product_count = [int(x.strip()) for x in user_input.split(",")]
-                        if add_to_basket(product_id, product_count):
+                while True:
+                    user_input = Prompt.ask("[bold]Введите [bold blue]номер товаров[/bold blue] и [bold yellow]жилаемо кол-во[/bold yellow] через запятую ([bold red]Для выхода - 'выход'[/bold red]) [/bold]").strip().lower()
 
-                            global products_in_basket
-                            products_in_basket = True
+                    if user_input == "выход":
+                        break 
 
-                        else:
-                            products_in_basket = False
-                        
-                    except ValueError:
-                        print("Ошибка: введите два числа через запятую (например: 0, 2)!")
-                        continue
+                    elif user_input != "":    
+                        try:
+                            product_id, product_count = [int(x.strip()) for x in user_input.split(",")]
+                            if add_to_basket(product_id, product_count):
+
+                                global products_in_basket
+                                products_in_basket = True
+
+                            else:
+                                products_in_basket = False
+                            
+                        except ValueError:
+                            print("Ошибка: введите два числа через запятую (например: 0, 2)!")
+                            continue
+
+                        more = Confirm.ask("[bold]Добавить еще товар?[/bold]")
+                        if not more:
+                            break       
+
+                    else:
+                        print("Вы ничего не ввели!")
+
+            if product_add_type == "сканер":
+                while True:
+                    product_id_data = code_scan.scan()
+
+                    if add_to_basket(int(product_id_data), 1):
+                    
+                        products_in_basket = True
+                    
+                    else:
+                        products_in_basket = False
 
                     more = Confirm.ask("[bold]Добавить еще товар?[/bold]")
+
                     if not more:
                         break       
-
-                else:
-                    print("Вы ничего не ввели!")
-
+            else:
+                print("Неверный выбор!")
+                        
+        
             if products_in_basket:
                 basket_list()  
 
