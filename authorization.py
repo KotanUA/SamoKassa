@@ -44,14 +44,14 @@ def user_account_create(name, email, password):
             if user_input_code == register_code:
                 
                 data = {
-                "user_name": name,
-                "user_email": email,
-                "uid": user_id_create,
-                "create_date": date_now,
-                "user_password": password,
-                "telegram_uid": 0,
-                "session_status": "Неактивна",
-                "2fa_status": "Отключен"
+                    "user_name": name,
+                    "user_email": email,
+                    "uid": user_id_create,
+                    "create_date": date_now,
+                    "user_password": password,
+                    "telegram_uid": 0,
+                    "session_status": "Неактивна",
+                    "2fa_status": "Отключен"
                 }
                 response = supabase.table("SamoKassaUSERS").insert(data).execute()
 
